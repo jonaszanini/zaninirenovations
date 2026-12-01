@@ -7,6 +7,66 @@
     return 'CA$' + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   }
 
+  /**
+   * Table "Min drive" cell: minutes only (27, 65), without ~, min, hr, or round trip.
+   */
+  function driveMinutesLabel(text) {
+    if (text == null) return '';
+    var cleaned = String(text).replace(/round trip/ig, ' ').replace(/~/g, ' ');
+    if (cleaned.trim() === '') return '';
+    var hoursMatch = cleaned.match(/(\d+)\s*hr/i);
+    var minutesMatch = cleaned.match(/(\d+)\s*min/i);
+    if (!hoursMatch && !minutesMatch) {
+      var bare = cleaned.match(/(\d+)/);
+      return bare ? String(parseInt(bare[1], 10)) : '';
+    }
+    var hours = hoursMatch ? parseInt(hoursMatch[1], 10) : 0;
+    var minutes = minutesMatch ? parseInt(minutesMatch[1], 10) : 0;
+    var total = hours * 60 + minutes;
+    return total > 0 ? String(total) : '';
+  }
+
+  function renderTravelBreakdown(data) {
+    function cell(val) {
+      return val != null && val !== '' ? val : '—';
+    }
+
+    function row(label, km, duration, fuel) {
+      return '<tr>' +
+        '<th scope="row" class="cp-travel-breakdown__leg">' +
+          '<span class="cp-travel-breakdown__leg-name">' + label + '</span>' +
+        '</th>' +
+        '<td class="cp-travel-breakdown__num">' + cell(km != null ? km + ' km' : null) + '</td>' +
+        '<td class="cp-travel-breakdown__num">' + cell(driveMinutesLabel(duration)) + '</td>' +
+        '<td class="cp-travel-breakdown__num cp-travel-breakdown__fuel">' + cell(fuel) + '</td>' +
+      '</tr>';
+    }
+
+    return '<div class="cp-travel-breakdown-wrap">' +
+      '<table class="cp-travel-breakdown">' +
+        '<thead>' +
+          '<tr>' +
+            '<th scope="col"></th>' +
+            '<th scope="col">Distance</th>' +
+            '<th scope="col">Min drive</th>' +
+            '<th scope="col">Fuel cost</th>' +
+          '</tr>' +
+        '</thead>' +
+        '<tbody>' +
+          row('Outbound', data.one_way_km, data.outbound_duration_text, data.outbound_fuel_cost_formatted) +
+          row('Return', data.return_km, data.return_duration_text, data.return_fuel_cost_formatted) +
+        '</tbody>' +
+        '<tfoot>' +
+          row('Total', data.round_trip_km, data.duration_text, data.fuel_cost_formatted) +
+        '</tfoot>' +
+      '</table>' +
+    '</div>' +
+    '<p class="admin-form-help cp-travel-breakdown-meta">' +
+      'Vehicle: ' + (data.vehicle_name || 'Active vehicle') +
+      ' · ' + data.fuel_consumption + ' L/100 km @ ' + formatMoney(data.gas_price) + '/L' +
+    '</p>';
+  }
+
   function costPerKm(consumption, gasPrice) {
     var litersPer100 = parseFloat(consumption);
     var price = parseFloat(String(gasPrice).replace(/,/g, ''));
@@ -162,46 +222,7 @@
       if (!resultEl) return;
       resultEl.hidden = false;
 
-      function cell(val) {
-        return val != null && val !== '' ? val : '—';
-      }
-
-      function row(label, sublabel, km, duration, fuel) {
-        return '<tr>' +
-          '<th scope="row" class="cp-travel-breakdown__leg">' +
-            '<span class="cp-travel-breakdown__leg-name">' + label + '</span>' +
-            (sublabel ? '<span class="cp-travel-breakdown__leg-sub">' + sublabel + '</span>' : '') +
-          '</th>' +
-          '<td class="cp-travel-breakdown__num">' + cell(km != null ? km + ' km' : null) + '</td>' +
-          '<td class="cp-travel-breakdown__num">' + cell(duration) + '</td>' +
-          '<td class="cp-travel-breakdown__num cp-travel-breakdown__fuel">' + cell(fuel) + '</td>' +
-        '</tr>';
-      }
-
-      resultEl.innerHTML =
-        '<div class="cp-travel-breakdown-wrap">' +
-          '<table class="cp-travel-breakdown">' +
-            '<thead>' +
-              '<tr>' +
-                '<th scope="col"></th>' +
-                '<th scope="col">Distance</th>' +
-                '<th scope="col">Drive time</th>' +
-                '<th scope="col">Fuel cost</th>' +
-              '</tr>' +
-            '</thead>' +
-            '<tbody>' +
-              row('Outbound', 'Home → project', data.one_way_km, data.outbound_duration_text, data.outbound_fuel_cost_formatted) +
-              row('Return', 'Project → home', data.return_km, data.return_duration_text, data.return_fuel_cost_formatted) +
-            '</tbody>' +
-            '<tfoot>' +
-              row('Total', null, data.round_trip_km, data.duration_text, data.fuel_cost_formatted) +
-            '</tfoot>' +
-          '</table>' +
-        '</div>' +
-        '<p class="admin-form-help cp-travel-breakdown-meta">' +
-          'Vehicle: ' + (data.vehicle_name || 'Active vehicle') +
-          ' · ' + data.fuel_consumption + ' L/100 km @ ' + formatMoney(data.gas_price) + '/L' +
-        '</p>';
+      resultEl.innerHTML = renderTravelBreakdown(data);
     }
 
     function loadEstimate() {
@@ -290,10 +311,23 @@
       .catch(function () {});
   }
 
-  document.addEventListener('DOMContentLoaded', function () {
-    initVehicleFormNumeric();
-    initVehicleCalc();
-    initTravelCost();
-    initOverviewTravelRow();
-  });
+  if (typeof document !== 'undefined') {
+    document.addEventListener('DOMContentLoaded', function () {
+      initVehicleFormNumeric();
+      initVehicleCalc();
+      initTravelCost();
+      initOverviewTravelRow();
+    });
+  }
+
+  var travelApi = {
+    driveMinutesLabel: driveMinutesLabel,
+    renderTravelBreakdown: renderTravelBreakdown,
+  };
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = travelApi;
+  }
+  if (typeof window !== 'undefined') {
+    window.AdminTravelBreakdown = travelApi;
+  }
 })();

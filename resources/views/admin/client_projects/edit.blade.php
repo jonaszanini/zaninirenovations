@@ -2,6 +2,10 @@
 
 @section('heading', 'Edit project')
 
+@push('head')
+  <link rel="stylesheet" href="{{ asset('css/admin-vehicles.css') }}?v={{ @filemtime(public_path('css/admin-vehicles.css')) ?: time() }}">
+@endpush
+
 @section('content')
   @php
     $clientFieldsLocked = $project->isCompleted();

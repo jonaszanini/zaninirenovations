@@ -11,6 +11,8 @@ tests/js/openplan3d-kr-inch-snap.test.js
 tests/js/room-area-formula.test.js
 tests/js/shared-prices-effective.test.js
 tests/js/admin-hotkey-save.test.js
+tests/js/admin-date-field-picker.test.js
+tests/js/admin-travel-breakdown.test.js
 tests/js/admin-list-filters.test.js
 tests/js/admin-copy-value.test.js
 tests/js/admin-contact-hold.test.js

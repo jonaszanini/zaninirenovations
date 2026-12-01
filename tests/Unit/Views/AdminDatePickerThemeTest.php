@@ -40,7 +40,9 @@ class AdminDatePickerThemeTest extends TestCase
         $layout = file_get_contents(resource_path('views/admin/layouts/app.blade.php'));
         $this->assertNotFalse($layout);
         $this->assertStringContainsString('js/admin-date-picker.js', $layout);
+        $this->assertStringContainsString('js/admin-date-field-picker.js', $layout);
         $this->assertFileExists(public_path('js/admin-date-picker.js'));
+        $this->assertFileExists(public_path('js/admin-date-field-picker.js'));
 
         $js = file_get_contents(public_path('js/admin-date-picker.js'));
         $this->assertStringContainsString('showPicker', $js);
