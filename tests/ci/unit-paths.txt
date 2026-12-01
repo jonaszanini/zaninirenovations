@@ -61,6 +61,7 @@ tests/Unit/Services/StandardQuotationCalculatorTest.php
 tests/Unit/Services/StandardQuotationKitRewriteAuditorTest.php
 tests/Unit/Services/SupplierWebsiteDataExtractorAddressCapTest.php
 tests/Unit/Services/SupplierWebsiteDataExtractorAddressFinalizeTest.php
+tests/Unit/Services/SupplierWebsiteDataExtractorComfortProTest.php
 tests/Unit/Services/SupplierWebsiteDataExtractorGoogleMapsAddressTest.php
 tests/Unit/Services/SupplierWebsiteDataExtractorLogoUrlTest.php
 tests/Unit/Services/SupplierWebsiteDataExtractorTagsTest.php
