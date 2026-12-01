@@ -1471,8 +1471,12 @@
         setOpen('visit', name === 'visit' && opening);
         setOpen('schedule', name === 'schedule' && opening);
         if (opening) {
-          var first = form.querySelector('input[type="date"], input[type="time"]');
-          if (first) first.focus();
+          var firstDate = form.querySelector('input[type="date"]');
+          if (firstDate && window.AdminDateFieldPicker && typeof window.AdminDateFieldPicker.openPicker === 'function') {
+            window.AdminDateFieldPicker.openPicker(firstDate);
+          } else if (firstDate) {
+            firstDate.focus();
+          }
         }
         return;
       }
@@ -1489,6 +1493,20 @@
     var visitForm = formFor('visit');
     if (visitForm) {
       visitForm.addEventListener('submit', syncVisitRequired);
+    }
+
+    if (window.AdminDateFieldPicker) {
+      document.querySelectorAll('.cp-tab-panel').forEach(function (panel) {
+        if (typeof window.AdminDateFieldPicker.bindClickToOpen === 'function') {
+          window.AdminDateFieldPicker.bindClickToOpen(panel);
+        }
+      });
+      if (typeof window.AdminDateFieldPicker.bindStartEnd === 'function') {
+        window.AdminDateFieldPicker.bindStartEnd(
+          document.getElementById('cp-overview-start-date'),
+          document.getElementById('cp-overview-end-date')
+        );
+      }
     }
   }
 

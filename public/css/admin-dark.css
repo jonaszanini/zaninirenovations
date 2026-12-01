@@ -363,8 +363,9 @@ html.admin-dark .cp-travel-breakdown td.cp-travel-breakdown__fuel {
 
 html.admin-dark .cp-travel-breakdown tfoot th,
 html.admin-dark .cp-travel-breakdown tfoot td {
-  background: var(--admin-primary-soft);
+  background: transparent;
   color: var(--admin-heading);
+  border-top-color: var(--admin-border);
 }
 
 html.admin-dark .cp-travel-cost-card__manage {

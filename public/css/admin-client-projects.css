@@ -11199,10 +11199,41 @@ body.cp-modal-open {
 
 .cp-edit-page__side .cp-document-links-row {
   grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "url remove"
+    "kind kind";
+  align-items: end;
+  overflow: visible;
 }
 
 .cp-edit-page__side .cp-document-links-url {
-  grid-column: 1 / -1;
+  grid-area: url;
+  grid-column: auto;
+  min-width: 0;
+}
+
+.cp-edit-page__side .cp-document-links-kind {
+  grid-area: kind;
+  min-width: 0;
+  overflow: visible;
+}
+
+.cp-edit-page__side .cp-document-links-remove {
+  grid-area: remove;
+  align-self: end;
+}
+
+/* The edit page tightens controls to 40px. That clips the Type select's
+   bottom border (padding + line-height overflow the border box). Match the
+   shared 44px control and keep the border inside the box. */
+.cp-edit-page__side .cp-document-links-kind select.admin-input {
+  box-sizing: border-box;
+  height: var(--admin-control-height);
+  min-height: var(--admin-control-height);
+  padding-top: 0;
+  padding-bottom: 0;
+  line-height: calc(var(--admin-control-height) - 2px);
+  overflow: visible;
 }
 
 .cp-edit-page .cp-visit-section {
@@ -11266,13 +11297,28 @@ body.cp-modal-open {
 }
 
 .cp-edit-page .cp-edit-project-travel-wrap .cp-travel-breakdown-wrap {
-  overflow-x: auto;
+  overflow-x: visible;
+}
+
+.cp-edit-page .cp-edit-project-travel-wrap .cp-travel-breakdown {
+  width: 100%;
+  table-layout: auto;
+}
+
+.cp-edit-page .cp-edit-project-travel-wrap > .cp-travel-cost-card {
+  padding: 16px 14px;
 }
 
 .cp-edit-page .cp-edit-project-travel-wrap .cp-travel-breakdown th,
 .cp-edit-page .cp-edit-project-travel-wrap .cp-travel-breakdown td {
   padding: 7px 6px;
   font-size: 12.5px;
+}
+
+.cp-edit-page .cp-edit-project-travel-wrap .cp-travel-breakdown thead th {
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  padding: 0 4px 6px;
 }
 
 /* Tablet (768px - 1023px): 2-column compact field layout */
@@ -11323,7 +11369,7 @@ body.cp-modal-open {
 /* Wide desktop (1180px+ / 1280px+ viewport): two-column page with sticky right rail */
 @media (min-width: 1180px) {
   .cp-edit-page__grid {
-    grid-template-columns: minmax(0, 1fr) 330px;
+    grid-template-columns: minmax(0, 1fr) 372px;
     gap: 18px;
     align-items: start;
   }
@@ -11346,7 +11392,7 @@ body.cp-modal-open {
 /* Extra wide (1440px+): all 4 Project fields sit on 1 row + wider rail */
 @media (min-width: 1440px) {
   .cp-edit-page__grid {
-    grid-template-columns: minmax(0, 1fr) 360px;
+    grid-template-columns: minmax(0, 1fr) 380px;
   }
 
   .cp-edit-grid-project {

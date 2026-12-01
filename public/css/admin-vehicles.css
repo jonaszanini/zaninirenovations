@@ -230,10 +230,11 @@
 
 .cp-travel-breakdown tfoot th,
 .cp-travel-breakdown tfoot td {
-  border-top: 2px solid var(--admin-border, #d8dee4);
+  border-top: 1px solid var(--admin-border, #d8dee4);
   border-bottom: none;
-  background: var(--admin-primary-soft, rgba(2, 71, 104, 0.06));
-  font-weight: 600;
+  background: transparent;
+  color: var(--admin-heading, #373435);
+  font-weight: 700;
 }
 
 .cp-travel-breakdown__leg {
