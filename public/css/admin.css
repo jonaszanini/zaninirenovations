@@ -2260,6 +2260,45 @@ details[open] > summary.admin-chevron-summary::after {
   width: 100%;
   max-width: 100%;
 }
+/* Clipped submit so Enter still posts the GET form when JS is off. */
+.cp-filters,
+.bp-list-filters,
+.cp-filter-accordion__body {
+  position: relative;
+}
+.admin-list-filters__submit {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+[data-admin-list-results] {
+  position: relative;
+}
+[data-admin-list-results].is-loading {
+  cursor: progress;
+}
+[data-admin-list-results].is-loading > * {
+  opacity: 0.58;
+  pointer-events: none;
+}
+[data-admin-list-results].is-loading::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--admin-primary);
+  pointer-events: none;
+}
 @media (min-width: 768px) {
   .admin-filters-accordion > summary.admin-filters-accordion__summary {
     padding: 0 14px;

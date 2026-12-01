@@ -34,6 +34,17 @@ class ClientProjectFiltersAccordionTest extends IntegrationTestCase
             $html
         );
         $this->assertStringNotContainsString('admin-filters-accordion__badge', $html);
+        $this->assertStringContainsString('data-admin-list-filters', $html);
+        $this->assertStringContainsString('data-admin-list-results', $html);
+        $this->assertStringContainsString('data-admin-list-reset-form', $html);
+        $this->assertStringContainsString('admin-list-filters.js', $html);
+        $this->assertStringContainsString('admin-list-filters__submit', $html);
+        $this->assertStringNotContainsString('cp-filter-apply-btn', $html);
+        $this->assertMatchesRegularExpression('/<button[^>]*>\s*Reset\s*<\/button>/', $html);
+        $this->assertDoesNotMatchRegularExpression(
+            '/<button(?![^>]*admin-list-filters__submit)[^>]*>\s*Apply\s*<\/button>/',
+            $html
+        );
 
         $response->assertSee('Ongoing pipeline');
         $response->assertSee('All projects');

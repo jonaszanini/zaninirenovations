@@ -69,7 +69,7 @@
     'storageKey' => 'admin-filters:invoices',
     'activeCount' => $activeFilterCount,
   ])
-    <form action="{{ route('admin.financials.invoices') }}" method="get" class="cp-filters">
+    <form action="{{ route('admin.financials.invoices') }}" method="get" class="cp-filters" data-admin-list-filters>
       <div class="cp-filter cp-filter--select">
         <label for="gf-status">Status</label>
         <select id="gf-status" name="status" class="admin-input">
@@ -93,12 +93,18 @@
         <input type="date" id="gf-date-to" name="date_to" class="admin-input" value="{{ $dateTo }}">
       </div>
       <div class="cp-filter cp-filter--actions">
-        <button type="submit" class="admin-btn admin-btn--primary admin-btn--sm">Apply</button>
-        <a href="{{ route('admin.financials.invoices') }}" class="admin-btn admin-btn--ghost admin-btn--sm">Reset</a>
+        @include('admin.partials.list_filter_actions', [
+          'resetFormId' => 'admin-list-reset-invoices',
+        ])
       </div>
     </form>
+    @include('admin.partials.list_filter_reset_form', [
+      'resetFormId' => 'admin-list-reset-invoices',
+      'resetAction' => route('admin.financials.invoices'),
+    ])
   @endcomponent
 
+  <div data-admin-list-results>
   <div class="gf-totals">
     <div class="gf-total-tile">
       <div class="gf-total-tile__label">Invoices</div>
@@ -221,5 +227,6 @@
         {{ $invoices->links() }}
       </div>
     @endif
+  </div>
   </div>
 @endsection

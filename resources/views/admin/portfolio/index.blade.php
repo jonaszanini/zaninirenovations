@@ -33,7 +33,7 @@
     'storageKey' => 'admin-filters:portfolio',
     'activeCount' => $activeFilterCount,
   ])
-    <form method="get" action="{{ route('admin.portfolio.index') }}" class="cp-filters cp-filters--3col portfolio-admin-filters">
+    <form method="get" action="{{ route('admin.portfolio.index') }}" class="cp-filters cp-filters--3col portfolio-admin-filters" data-admin-list-filters>
       <div class="cp-filter">
         <label for="portfolio-filter-q">Search</label>
         <input class="admin-input" type="search" id="portfolio-filter-q" name="q" value="{{ $filters['q'] }}" placeholder="Project title or description">
@@ -48,12 +48,18 @@
         </select>
       </div>
       <div class="cp-filter cp-filter--actions">
-        <button type="submit" class="admin-btn admin-btn--primary admin-btn--sm">Apply</button>
-        <a href="{{ route('admin.portfolio.index') }}" class="admin-btn admin-btn--ghost admin-btn--sm">Reset</a>
+        @include('admin.partials.list_filter_actions', [
+          'resetFormId' => 'admin-list-reset-portfolio',
+        ])
       </div>
     </form>
+    @include('admin.partials.list_filter_reset_form', [
+      'resetFormId' => 'admin-list-reset-portfolio',
+      'resetAction' => route('admin.portfolio.index'),
+    ])
   @endcomponent
 
+  <div data-admin-list-results>
   @if ($projects->isEmpty())
     <div class="admin-card">
       <div class="admin-empty">
@@ -123,4 +129,5 @@
       {{ $projects->links('pagination.admin') }}
     </div>
   @endif
+  </div>
 @endsection

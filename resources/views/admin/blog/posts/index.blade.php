@@ -15,12 +15,16 @@
   @endphp
   <div class="bp-list">
     <div class="bp-list-toolbar">
-      <div class="bp-list-tabs" role="tablist" aria-label="Post status">
+      <div class="bp-list-tabs" role="tablist" aria-label="Post status" data-admin-list-sync="post-status">
         @foreach (['all' => 'All', 'draft' => 'Drafts', 'scheduled' => 'Scheduled', 'published' => 'Published'] as $key => $label)
           <a href="{{ route('admin.blog.posts.index', array_filter(['status' => $key === 'all' ? null : $key, 'q' => $q ?: null, 'category' => $categoryId ?: null, 'sort' => $sort !== 'updated' ? $sort : null])) }}"
              class="bp-list-tab {{ $status === $key ? 'is-active' : '' }}"
              role="tab"
-             aria-selected="{{ $status === $key ? 'true' : 'false' }}">
+             aria-selected="{{ $status === $key ? 'true' : 'false' }}"
+             data-admin-list-chip
+             data-filter-name="status"
+             data-filter-value="{{ $key === 'all' ? '' : $key }}"
+             data-filter-toggle="off">
             {{ $label }}
             <span class="bp-list-tab__count">{{ number_format($counts[$key] ?? 0) }}</span>
           </a>
@@ -36,7 +40,7 @@
       'storageKey' => 'admin-filters:blog-posts',
       'activeCount' => $activeFilterCount,
     ])
-      <form method="get" action="{{ route('admin.blog.posts.index') }}" class="bp-list-filters">
+      <form method="get" action="{{ route('admin.blog.posts.index') }}" class="bp-list-filters" data-admin-list-filters>
         @if ($status !== 'all')
           <input type="hidden" name="status" value="{{ $status }}">
         @endif
@@ -63,13 +67,18 @@
           </select>
         </div>
         <div class="cp-filter cp-filter--actions">
-          <button type="submit" class="admin-btn admin-btn--ghost admin-btn--sm">Apply</button>
-          <a href="{{ route('admin.blog.posts.index') }}" class="admin-btn admin-btn--ghost admin-btn--sm">Reset</a>
+          @include('admin.partials.list_filter_actions', [
+            'resetFormId' => 'admin-list-reset-blog-posts',
+          ])
         </div>
       </form>
+      @include('admin.partials.list_filter_reset_form', [
+        'resetFormId' => 'admin-list-reset-blog-posts',
+        'resetAction' => route('admin.blog.posts.index'),
+      ])
     @endcomponent
 
-    <div class="admin-card">
+    <div class="admin-card" data-admin-list-results>
       <div class="admin-table-scroll">
         <table class="admin-table admin-table--compact admin-table--stack bp-list-table">
           <thead>

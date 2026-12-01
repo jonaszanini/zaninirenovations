@@ -150,7 +150,7 @@
     'storageKey' => 'admin-filters:expenses',
     'activeCount' => $activeFilterCount,
   ])
-    <form action="{{ route('admin.financials.expenses') }}" method="get" class="cp-filters">
+    <form action="{{ route('admin.financials.expenses') }}" method="get" class="cp-filters" data-admin-list-filters>
       <div class="cp-filter cp-filter--search">
         <label for="gf-search">Search</label>
         <input type="text" id="gf-search" name="search" class="admin-input" placeholder="Description, project…" value="{{ $search }}" minlength="2">
@@ -172,12 +172,18 @@
         </select>
       </div>
       <div class="cp-filter cp-filter--actions">
-        <button type="submit" class="admin-btn admin-btn--primary admin-btn--sm">Apply</button>
-        <a href="{{ route('admin.financials.expenses') }}" class="admin-btn admin-btn--ghost admin-btn--sm">Reset</a>
+        @include('admin.partials.list_filter_actions', [
+          'resetFormId' => 'admin-list-reset-expenses',
+        ])
       </div>
     </form>
+    @include('admin.partials.list_filter_reset_form', [
+      'resetFormId' => 'admin-list-reset-expenses',
+      'resetAction' => route('admin.financials.expenses'),
+    ])
   @endcomponent
 
+  <div data-admin-list-results>
   <div class="gf-totals">
     <div class="gf-total-tile">
       <div class="gf-total-tile__label">Expenses</div>
@@ -267,5 +273,6 @@
         {{ $expenses->links() }}
       </div>
     @endif
+  </div>
   </div>
 @endsection

@@ -75,7 +75,7 @@
     'storageKey' => 'admin-filters:communications',
     'activeCount' => $activeFilterCount,
   ])
-    <form method="get" action="{{ route('admin.communications.index') }}" class="cp-filters cp-filters--5col">
+    <form method="get" action="{{ route('admin.communications.index') }}" class="cp-filters cp-filters--5col" data-admin-list-filters>
       <div class="cp-filter">
         <label for="comm-filter-q">Search</label>
         <input class="admin-input" type="text" id="comm-filter-q" name="q" value="{{ $filters['q'] }}"
@@ -107,12 +107,18 @@
         </select>
       </div>
       <div class="cp-filter cp-filter--actions">
-        <button type="submit" class="admin-btn admin-btn--primary admin-btn--sm">Apply</button>
-        <a href="{{ route('admin.communications.index') }}" class="admin-btn admin-btn--ghost admin-btn--sm">Reset</a>
+        @include('admin.partials.list_filter_actions', [
+          'resetFormId' => 'admin-list-reset-communications',
+        ])
       </div>
     </form>
+    @include('admin.partials.list_filter_reset_form', [
+      'resetFormId' => 'admin-list-reset-communications',
+      'resetAction' => route('admin.communications.index'),
+    ])
   @endcomponent
 
+  <div data-admin-list-results>
   @if ($logs->isEmpty())
     <div class="admin-card">
       <div class="admin-empty">
@@ -221,6 +227,7 @@
       {{ $logs->links('pagination.admin') }}
     </div>
   @endif
+  </div>
 
   <script>
     function toggleCommDesc(btn) {
