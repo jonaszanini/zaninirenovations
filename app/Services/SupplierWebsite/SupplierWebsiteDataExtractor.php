@@ -29,25 +29,25 @@ class SupplierWebsiteDataExtractor
         $tagCandidates = [];
         $name = null;
         $hours = null;
-        $logo = null;
+        $logoCandidates = [];
         $description = null;
         $websiteUrl = $pages[0]['url'] ?? null;
 
         foreach ($pages as $page) {
             $html = $page['html'];
             $pageUrl = (string) ($page['url'] ?? '');
-            $this->collectJsonLd($html, $pageUrl, $phones, $emails, $addresses, $name, $hours, $logo, $description, $tagCandidates);
-            $this->collectMeta($html, $pageUrl, $name, $description, $logo, $tagCandidates);
+            $this->collectJsonLd($html, $pageUrl, $phones, $emails, $addresses, $name, $hours, $logoCandidates, $description, $tagCandidates);
+            $this->collectMeta($html, $pageUrl, $name, $description, $logoCandidates, $tagCandidates);
             $this->collectTelMailto($html, $phones, $emails);
             $this->collectSocial($html, $social);
             $this->collectStructuredAddresses($html, $addresses);
             $this->collectAddressRegex($html, $addresses);
-            $this->collectHeaderLogo($html, $pageUrl, $logo);
-            $this->collectContentTags($html, $tagCandidates);
+            $this->collectHeaderLogo($html, $pageUrl, $logoCandidates);
+            $this->collectIconLogo($html, $pageUrl, $logoCandidates);
+            $this->collectContentTags($html, $tagCandidates, $name);
         }
 
         $addresses = array_slice($this->finalizeAddresses($addresses), 0, self::MAX_ADDRESSES);
-        $baseUrl = is_string($websiteUrl) && $websiteUrl !== '' ? $websiteUrl : '';
 
         return [
             'name' => $name,
@@ -56,9 +56,9 @@ class SupplierWebsiteDataExtractor
             'addresses' => $addresses,
             'hours' => $hours,
             'social_links' => $this->uniqueList($social),
-            'logo_url' => $this->resolveHttpUrl($logo, $baseUrl),
+            'logo_url' => $this->chooseLogo($logoCandidates),
             'description' => $description,
-            'tags' => $this->finalizeTags($tagCandidates),
+            'tags' => $this->finalizeTags($tagCandidates, $name),
             'website_url' => $websiteUrl,
         ];
     }
@@ -76,7 +76,7 @@ class SupplierWebsiteDataExtractor
         array &$addresses,
         ?string &$name,
         ?string &$hours,
-        ?string &$logo,
+        array &$logoCandidates,
         ?string &$description,
         array &$tagCandidates
     ): void {
@@ -96,7 +96,7 @@ class SupplierWebsiteDataExtractor
                 if (! is_array($node)) {
                     continue;
                 }
-                $this->walkSchemaNode($node, $pageUrl, $phones, $emails, $addresses, $name, $hours, $logo, $description, $tagCandidates);
+                $this->walkSchemaNode($node, $pageUrl, $phones, $emails, $addresses, $name, $hours, $logoCandidates, $description, $tagCandidates);
             }
         }
     }
@@ -115,7 +115,7 @@ class SupplierWebsiteDataExtractor
         array &$addresses,
         ?string &$name,
         ?string &$hours,
-        ?string &$logo,
+        array &$logoCandidates,
         ?string &$description,
         array &$tagCandidates
     ): void {
@@ -167,11 +167,11 @@ class SupplierWebsiteDataExtractor
         }
 
         if (isset($node['logo']) && is_string($node['logo'])) {
-            $this->assignLogo($logo, $node['logo'], $pageUrl);
+            $this->considerLogo($logoCandidates, $node['logo'], $pageUrl, 100);
         } elseif (isset($node['logo']) && is_array($node['logo']) && isset($node['logo']['url']) && is_string($node['logo']['url'])) {
-            $this->assignLogo($logo, $node['logo']['url'], $pageUrl);
-        } elseif ($logo === null && isset($node['image']) && is_string($node['image'])) {
-            $this->assignLogo($logo, $node['image'], $pageUrl);
+            $this->considerLogo($logoCandidates, $node['logo']['url'], $pageUrl, 100);
+        } elseif (isset($node['image']) && is_string($node['image'])) {
+            $this->considerLogo($logoCandidates, $node['image'], $pageUrl, 10);
         }
 
         foreach (['serviceType', 'knowsAbout'] as $tagKey) {
@@ -180,11 +180,11 @@ class SupplierWebsiteDataExtractor
             }
             $raw = $node[$tagKey];
             if (is_string($raw)) {
-                $tagCandidates[] = $this->normalizeTagCandidate($raw);
+                $this->pushTagCandidate($tagCandidates, $raw, 3);
             } elseif (is_array($raw)) {
                 foreach ($raw as $item) {
                     if (is_string($item)) {
-                        $tagCandidates[] = $this->normalizeTagCandidate($item);
+                        $this->pushTagCandidate($tagCandidates, $item, 3);
                     }
                 }
             }
@@ -193,7 +193,7 @@ class SupplierWebsiteDataExtractor
         if (isset($node['hasOfferCatalog']['itemListElement']) && is_array($node['hasOfferCatalog']['itemListElement'])) {
             foreach ($node['hasOfferCatalog']['itemListElement'] as $item) {
                 if (is_array($item) && isset($item['name']) && is_string($item['name'])) {
-                    $tagCandidates[] = $item['name'];
+                    $this->pushTagCandidate($tagCandidates, $item['name'], 3);
                 }
             }
         }
@@ -269,7 +269,7 @@ class SupplierWebsiteDataExtractor
         return $lines !== [] ? implode('; ', $lines) : null;
     }
 
-    private function collectMeta(string $html, string $pageUrl, ?string &$name, ?string &$description, ?string &$logo, array &$tagCandidates): void
+    private function collectMeta(string $html, string $pageUrl, ?string &$name, ?string &$description, array &$logoCandidates, array &$tagCandidates): void
     {
         if ($name === null && preg_match('/<meta[^>]+property=["\']og:site_name["\'][^>]+content=["\']([^"\']+)/i', $html, $m)) {
             $name = trim(html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5));
@@ -280,8 +280,9 @@ class SupplierWebsiteDataExtractor
         if ($description === null && preg_match('/<meta[^>]+property=["\']og:description["\'][^>]+content=["\']([^"\']+)/i', $html, $m)) {
             $description = trim(html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5));
         }
-        if ($logo === null && preg_match('/<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)/i', $html, $m)) {
-            $this->assignLogo($logo, $m[1], $pageUrl);
+        if (preg_match('/<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)/i', $html, $m)
+            || preg_match('/<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:image["\']/i', $html, $m)) {
+            $this->considerLogo($logoCandidates, $m[1], $pageUrl, 15);
         }
         if ($name === null && preg_match('/<title[^>]*>([^<]+)<\/title>/i', $html, $m)) {
             $title = trim(html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5));
@@ -290,7 +291,7 @@ class SupplierWebsiteDataExtractor
 
         if (preg_match('/<meta[^>]+name=["\']keywords["\'][^>]+content=["\']([^"\']+)/i', $html, $m)) {
             foreach (preg_split('/\s*,\s*/', html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5)) ?: [] as $kw) {
-                $tagCandidates[] = trim($kw);
+                $this->pushTagCandidate($tagCandidates, trim($kw), 3);
             }
         }
     }
@@ -461,50 +462,90 @@ class SupplierWebsiteDataExtractor
         }
     }
 
-    private function collectHeaderLogo(string $html, string $pageUrl, ?string &$logo): void
+    /**
+     * Header and site-logo images. A colored mark outranks a white-line variant.
+     *
+     * @param  list<array{url: string, score: int}>  $logoCandidates
+     */
+    private function collectHeaderLogo(string $html, string $pageUrl, array &$logoCandidates): void
     {
-        if ($logo !== null) {
-            return;
+        $headerHtml = $html;
+        if (preg_match('/<header\b[^>]*>(.*?)<\/header>/is', $html, $header)) {
+            $headerHtml = $header[1];
         }
-        if (! preg_match_all('/<img\b[^>]*>/i', $html, $tags)) {
+        if (! preg_match_all('/<img\b[^>]*>/i', $headerHtml, $tags)) {
             return;
         }
         foreach ($tags[0] as $tag) {
             $blob = strtolower($tag);
-            if (! str_contains($blob, 'logo')) {
+            $inSiteLogo = str_contains($blob, 'custom-logo')
+                || str_contains($blob, 'site-logo')
+                || str_contains($blob, 'logo');
+            if (! $inSiteLogo) {
                 continue;
             }
             if (preg_match('/\bsrc\s*=\s*["\']([^"\']+)["\']/i', $tag, $m)) {
-                $this->assignLogo($logo, $m[1], $pageUrl);
-                return;
+                $this->considerLogo($logoCandidates, $m[1], $pageUrl, 90);
             }
         }
     }
 
-    /** @param  list<string>  $tagCandidates */
-    private function collectContentTags(string $html, array &$tagCandidates): void
+    /**
+     * Favicon and apple-touch icons whose filename is a logo, often the colored mark
+     * when the header image is a white knockout.
+     *
+     * @param  list<array{url: string, score: int}>  $logoCandidates
+     */
+    private function collectIconLogo(string $html, string $pageUrl, array &$logoCandidates): void
     {
-        if (preg_match_all('/<(?:nav|header)\b[^>]*>(.*?)<\/(?:nav|header)>/is', $html, $navBlocks)) {
-            foreach ($navBlocks[1] as $block) {
-                if (preg_match_all('/<a\b[^>]*>(.*?)<\/a>/is', $block, $links)) {
-                    foreach ($links[1] as $label) {
-                        $text = $this->collapseWhitespace(strip_tags($label));
-                        if ($text !== '') {
-                            $tagCandidates[] = $text;
-                        }
-                    }
-                }
+        if (! preg_match('/<head\b[^>]*>(.*?)<\/head>/is', $html, $head)) {
+            return;
+        }
+        if (! preg_match_all('/<link\b[^>]*>/i', $head[1], $tags)) {
+            return;
+        }
+        foreach ($tags[0] as $tag) {
+            if (! preg_match('/\brel\s*=\s*["\']([^"\']+)["\']/i', $tag, $relMatch)) {
+                continue;
             }
+            $rel = strtolower($relMatch[1]);
+            if (! preg_match('/\b(?:apple-touch-icon|shortcut icon|icon)\b/', $rel)) {
+                continue;
+            }
+            if (! preg_match('/\bhref\s*=\s*["\']([^"\']+)["\']/i', $tag, $hrefMatch)) {
+                continue;
+            }
+            if (! str_contains(strtolower($hrefMatch[1]), 'logo')) {
+                continue;
+            }
+            $this->considerLogo($logoCandidates, $hrefMatch[1], $pageUrl, 70);
+        }
+    }
+
+    /** @param  list<array{text: string, rank: int}>  $tagCandidates */
+    private function collectContentTags(string $html, array &$tagCandidates, ?string $storeName): void
+    {
+        if (! preg_match_all('/<nav\b[^>]*>(.*?)<\/nav>/is', $html, $navs)) {
+            return;
         }
 
-        if (preg_match_all('/<h[1-3]\b[^>]*>(.*?)<\/h[1-3]>/is', $html, $headings)) {
-            foreach ($headings[1] as $heading) {
-                $text = $this->collapseWhitespace(strip_tags($heading));
-                if ($text !== '') {
-                    $tagCandidates[] = $text;
-                }
+        $best = null;
+        $bestScore = -1;
+        foreach ($navs[1] as $navHtml) {
+            $headingCount = preg_match_all('/<h[2-4]\b/i', $navHtml);
+            $linkCount = preg_match_all('/<a\b/i', $navHtml);
+            $score = ($headingCount * 100) + $linkCount;
+            if ($score > $bestScore) {
+                $bestScore = $score;
+                $best = $navHtml;
             }
         }
+        if (! is_string($best) || $bestScore <= 0) {
+            return;
+        }
+
+        $parsed = $this->parseNavCategories($best);
+        $this->emitNavTags($parsed, $tagCandidates, $storeName);
     }
 
     /** @param  list<string>  $parts */
@@ -539,69 +580,404 @@ class SupplierWebsiteDataExtractor
         return trim(preg_replace('/\s+/u', ' ', $text) ?? '');
     }
 
-    /** @param  list<string>  $tagCandidates @return list<string> */
-    private function finalizeTags(array $tagCandidates): array
+    private function cleanAddress(string $addr): string
     {
-        $stop = [
-            'home', 'about', 'about us', 'contact', 'contact us', 'blog', 'news', 'menu', 'search',
-            'read more', 'learn more', 'get a quote', 'quote', 'privacy', 'terms', 'faq', 'faqs',
-            'facebook', 'instagram', 'linkedin', 'twitter', 'login', 'cart', 'shop now', 'shop',
-            'click here', 'sign up', 'subscribe', 'view all', 'see all',
-        ];
-        $out = [];
-        foreach ($tagCandidates as $raw) {
-            foreach (preg_split('/\s*[|,;\/]\s*/', trim($raw)) ?: [] as $piece) {
-                $piece = trim($piece);
-                if ($piece === '' || mb_strlen($piece) < 3 || mb_strlen($piece) > 48) {
-                    continue;
-                }
-                if (preg_match('/^https?:\/\//i', $piece)) {
-                    continue;
-                }
-                $lower = mb_strtolower($piece);
-                if (in_array($lower, $stop, true)) {
-                    continue;
-                }
-                if (preg_match('/^welcome to\b/u', $lower)) {
-                    continue;
-                }
-                if (preg_match('/\b(shop now|click here|contact us|read more)\b/u', $lower)) {
-                    continue;
-                }
-                if (preg_match('/^\d+$/', $piece)) {
-                    continue;
-                }
-                $key = $lower;
-                if (! isset($out[$key])) {
-                    $out[$key] = $this->titleCaseTag($piece);
+        $addr = $this->collapseWhitespace($addr);
+        $addr = preg_replace('/\s*,\s*/', ', ', $addr) ?? $addr;
+        $addr = $this->normalizeAddressFormatting($addr);
+
+        $label = '(?:address|phone|telephone|tel|e-?mail|location|directions|map|our\s+location|visit\s+us|find\s+us)';
+        $phone = '(?:\+?1[\s.\-]?)?(?:\(\d{3}\)|\d{3})[\s.\-]?\d{3}[\s.\-]?\d{4}';
+        for ($guard = 0; $guard < 5; $guard++) {
+            $next = preg_replace(
+                '/^(?:'.$phone.'|\d{3,7})\s*(?:'.$label.')?\s+(?=\d{1,6}\s+\p{L})/iu',
+                '',
+                $addr,
+                1
+            ) ?? $addr;
+            $next = preg_replace(
+                '/^'.$label.'\s+(?=\d{1,6}\s+\p{L})/iu',
+                '',
+                $next,
+                1
+            ) ?? $next;
+            if ($next === $addr) {
+                break;
+            }
+            $addr = $next;
+        }
+
+        return trim($addr, " \t,");
+    }
+
+    /**
+     * @return array{groups: list<array{heading: string, items: list<string>}>, misc: list<string>}
+     */
+    private function parseNavCategories(string $navHtml): array
+    {
+        $navHtml = preg_replace('/<(?:script|style)\b[^>]*>.*?<\/(?:script|style)>/is', '', $navHtml) ?? $navHtml;
+        $navHtml = preg_replace('/<(span|div)\b[^>]*class="[^"]*elementor-screen-only[^"]*"[^>]*>.*?<\/\1>/is', '', $navHtml) ?? $navHtml;
+
+        $groups = [];
+        $misc = [];
+        if (preg_match_all('/<h[2-4]\b[^>]*>(.*?)<\/h[2-4]>/is', $navHtml, $headings, PREG_OFFSET_CAPTURE)) {
+            $items = [];
+            if (preg_match_all('/<span\b[^>]*\belementor-icon-list-text\b[^>]*>(.*?)<\/span>/is', $navHtml, $itemMatches, PREG_OFFSET_CAPTURE)) {
+                foreach ($itemMatches[1] as $itemMatch) {
+                    $items[] = ['offset' => $itemMatch[1], 'text' => $this->plainTagText($itemMatch[0])];
                 }
             }
-            if (count($out) >= 6) {
+            $headingCount = count($headings[1]);
+            for ($i = 0; $i < $headingCount; $i++) {
+                $start = $headings[0][$i][1];
+                $end = $headings[0][$i + 1][1] ?? PHP_INT_MAX;
+                $headingText = $this->plainTagText($headings[1][$i][0]);
+                $children = [];
+                foreach ($items as $item) {
+                    if ($item['offset'] > $start && $item['offset'] < $end && $item['text'] !== '') {
+                        foreach ($this->tagPieces($item['text']) as $piece) {
+                            $children[] = $piece;
+                        }
+                    }
+                }
+                if ($headingText === '') {
+                    continue;
+                }
+                if ($children !== []) {
+                    $groups[] = ['heading' => $headingText, 'items' => $children];
+                } else {
+                    $misc[] = $headingText;
+                }
+            }
+        }
+
+        if ($groups === [] && preg_match_all(
+            '/<li\b[^>]*\bmenu-item-has-children\b[^>]*>\s*<a\b[^>]*>(.*?)<\/a>\s*<ul\b[^>]*>(.*?)<\/ul>/is',
+            $navHtml,
+            $menus,
+            PREG_SET_ORDER
+        )) {
+            foreach ($menus as $menu) {
+                $headingText = $this->plainTagText($menu[1]);
+                $children = [];
+                if (preg_match_all('/<a\b[^>]*>(.*?)<\/a>/is', $menu[2], $anchors)) {
+                    foreach ($anchors[1] as $anchor) {
+                        foreach ($this->tagPieces($this->plainTagText($anchor)) as $piece) {
+                            $children[] = $piece;
+                        }
+                    }
+                }
+                if ($headingText !== '' && $children !== []) {
+                    $groups[] = ['heading' => $headingText, 'items' => $children];
+                }
+            }
+        }
+
+        if (preg_match_all('/<span\b[^>]*\be-n-menu-title-text\b[^>]*>(.*?)<\/span>/is', $navHtml, $titles)) {
+            foreach ($titles[1] as $title) {
+                $text = $this->plainTagText($title);
+                if ($text !== '') {
+                    $misc[] = $text;
+                }
+            }
+        }
+
+        if ($groups === [] && $misc === []) {
+            if (preg_match_all('/<a\b[^>]*>(.*?)<\/a>/is', $navHtml, $anchors)) {
+                foreach ($anchors[1] as $anchor) {
+                    $text = $this->plainTagText($anchor);
+                    if ($text !== '') {
+                        $misc[] = $text;
+                    }
+                }
+            }
+        }
+
+        return ['groups' => $groups, 'misc' => $misc];
+    }
+
+    /**
+     * @param  array{groups: list<array{heading: string, items: list<string>}>, misc: list<string>}  $parsed
+     * @param  list<array{text: string, rank: int}>  $tagCandidates
+     */
+    private function emitNavTags(array $parsed, array &$tagCandidates, ?string $storeName): void
+    {
+        $selectedHeadings = [];
+        foreach ($parsed['groups'] as $group) {
+            if ($this->isRejectedTag($group['heading'], $storeName)) {
+                continue;
+            }
+            $this->pushTagCandidate($tagCandidates, $group['heading'], 0);
+            $selectedHeadings[] = $group['heading'];
+            if ($this->countRankedTags($tagCandidates, 1) >= 10) {
+                return;
+            }
+        }
+
+        $cursors = array_fill(0, count($parsed['groups']), 0);
+        $added = true;
+        while ($added && $this->countRankedTags($tagCandidates, 1) < 10) {
+            $added = false;
+            foreach ($parsed['groups'] as $index => $group) {
+                if ($this->countRankedTags($tagCandidates, 1) >= 10) {
+                    break;
+                }
+                $items = $group['items'];
+                while (isset($items[$cursors[$index]])) {
+                    $item = $items[$cursors[$index]];
+                    $cursors[$index]++;
+                    if ($this->isRejectedTag($item, $storeName) || $this->repeatsSelectedCategory($item, $selectedHeadings)) {
+                        continue;
+                    }
+                    $this->pushTagCandidate($tagCandidates, $item, 1);
+                    $added = true;
+                    break;
+                }
+            }
+        }
+
+        if ($this->countRankedTags($tagCandidates, 2) >= 10) {
+            return;
+        }
+        foreach ($parsed['misc'] as $text) {
+            if ($this->countRankedTags($tagCandidates, 2) >= 10) {
+                break;
+            }
+            if ($this->isRejectedTag($text, $storeName) || $this->repeatsSelectedCategory($text, $selectedHeadings)) {
+                continue;
+            }
+            $this->pushTagCandidate($tagCandidates, $text, 2);
+        }
+    }
+
+    /** @param  list<array{text: string, rank: int}>  $tagCandidates */
+    private function countRankedTags(array $tagCandidates, int $maxRank): int
+    {
+        $count = 0;
+        foreach ($tagCandidates as $candidate) {
+            if ((int) ($candidate['rank'] ?? 99) <= $maxRank) {
+                $count++;
+            }
+        }
+
+        return $count;
+    }
+
+    /** @param  list<string>  $headings */
+    private function repeatsSelectedCategory(string $item, array $headings): bool
+    {
+        $itemLower = mb_strtolower($item);
+        foreach ($headings as $heading) {
+            $headingLower = mb_strtolower($heading);
+            if (mb_strlen($headingLower) >= 4 && str_contains($itemLower, $headingLower)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @param  list<array{text: string, rank: int}>  $tagCandidates */
+    private function pushTagCandidate(array &$tagCandidates, string $raw, int $rank): void
+    {
+        foreach ($this->tagPieces($raw) as $piece) {
+            $tagCandidates[] = ['text' => $piece, 'rank' => $rank];
+        }
+    }
+
+    /** @return list<string> */
+    private function tagPieces(string $raw): array
+    {
+        $raw = $this->normalizeTagCandidate($raw);
+        if ($raw === '') {
+            return [];
+        }
+        $parts = preg_split('/\s*[|,;\/]\s*/u', $raw) ?: [];
+        $out = [];
+        foreach ($parts as $part) {
+            $part = trim($part);
+            if ($part !== '') {
+                $out[] = $part;
+            }
+        }
+
+        return $out;
+    }
+
+    private function plainTagText(string $html): string
+    {
+        return $this->collapseWhitespace(strip_tags(html_entity_decode($html, ENT_QUOTES | ENT_HTML5)));
+    }
+
+    private function isRejectedTag(string $text, ?string $storeName): bool
+    {
+        $text = trim($text);
+        if ($text === '' || mb_strlen($text) < 3 || mb_strlen($text) > 40) {
+            return true;
+        }
+        if ($this->tagWordCount($text) > 3) {
+            return true;
+        }
+        if (preg_match('/^https?:\/\//i', $text) || str_contains($text, '@')) {
+            return true;
+        }
+        if (preg_match('/(?:\+?1[\s.\-]?)?(?:\(\d{3}\)|\d{3})[\s.\-]?\d{3}[\s.\-]?\d{4}/', $text)) {
+            return true;
+        }
+        if (preg_match('/^[\d\s().+\-]+$/', $text)) {
+            return true;
+        }
+        if (preg_match('/^(?:open|close)\b/i', $text)) {
+            return true;
+        }
+
+        $lower = mb_strtolower($text);
+        $stop = [
+            'home', 'about', 'about us', 'about our team', 'our team', 'contact', 'contact us',
+            'blog', 'news', 'menu', 'search', 'careers', 'career', 'jobs', 'privacy', 'privacy policy',
+            'terms', 'faq', 'faqs', 'login', 'cart', 'shop', 'shop now', 'products', 'services',
+            'our products', 'our services', 'all products', 'specialized products',
+            'facebook', 'instagram', 'linkedin', 'twitter', 'youtube', 'tiktok', 'pinterest',
+            'yelp', 'houzz', 'google', 'x',
+            'read more', 'learn more', 'get a quote', 'quote', 'click here', 'sign up', 'subscribe',
+            'view all', 'see all', 'book', 'call',
+        ];
+        if (in_array($lower, $stop, true)) {
+            return true;
+        }
+        if (preg_match('/^welcome to\b/u', $lower)) {
+            return true;
+        }
+        if (preg_match('/\b(?:book|appointment|learn more|get a quote|shop now|click here|contact us|read more|call us)\b/u', $lower)) {
+            return true;
+        }
+        if ($this->isStoreName($text, $storeName)) {
+            return true;
+        }
+
+        return false;
+    }
+
+    private function tagWordCount(string $text): int
+    {
+        $text = preg_replace('/\s+[-–—]\s+[A-Z0-9]{2,6}$/u', '', $text) ?? $text;
+        $text = preg_replace('/[()]/', ' ', $text) ?? $text;
+        $parts = preg_split('/\s+/u', trim($text)) ?: [];
+
+        return count(array_filter($parts, static fn (string $part): bool => $part !== ''));
+    }
+
+    private function isStoreName(string $tag, ?string $storeName): bool
+    {
+        if ($storeName === null || trim($storeName) === '') {
+            return false;
+        }
+        $tagLower = mb_strtolower(trim($tag));
+        $nameLower = mb_strtolower(trim($storeName));
+        if ($tagLower === $nameLower) {
+            return true;
+        }
+        $stripped = preg_replace('/\b(?:ltd|limited|inc|llc|corp|co)\b\.?/i', '', $nameLower) ?? $nameLower;
+        $stripped = trim(preg_replace('/\s+/', ' ', $stripped) ?? $stripped);
+
+        return $stripped !== '' && $tagLower === $stripped;
+    }
+
+    /**
+     * @param  list<array{text: string, rank: int}>  $tagCandidates
+     * @return list<string>
+     */
+    private function finalizeTags(array $tagCandidates, ?string $storeName): array
+    {
+        $ranked = [];
+        $index = 0;
+        foreach ($tagCandidates as $candidate) {
+            $text = is_array($candidate) ? (string) ($candidate['text'] ?? '') : (string) $candidate;
+            $rank = is_array($candidate) ? (int) ($candidate['rank'] ?? 3) : 3;
+            foreach ($this->tagPieces($text) as $piece) {
+                if ($this->isRejectedTag($piece, $storeName)) {
+                    continue;
+                }
+                $ranked[] = [
+                    'text' => $this->titleCaseTag($piece),
+                    'rank' => $rank,
+                    'index' => $index,
+                ];
+                $index++;
+            }
+        }
+
+        usort($ranked, function (array $a, array $b): int {
+            if ($a['rank'] !== $b['rank']) {
+                return $a['rank'] <=> $b['rank'];
+            }
+
+            return $a['index'] <=> $b['index'];
+        });
+
+        $out = [];
+        foreach ($ranked as $row) {
+            $key = mb_strtolower($row['text']);
+            if (isset($out[$key])) {
+                continue;
+            }
+            $out[$key] = $row['text'];
+            if (count($out) >= 10) {
                 break;
             }
         }
 
-        return array_slice(array_values($out), 0, 6);
+        return array_values($out);
     }
 
     private function titleCaseTag(string $text): string
     {
-        if (str_contains($text, '-')) {
+        if (str_contains($text, '-') || preg_match('/[A-Z]/', $text)) {
             return $text;
         }
 
         return mb_convert_case($text, MB_CASE_TITLE, 'UTF-8');
     }
 
-    private function assignLogo(?string &$logo, string $candidate, string $pageUrl): void
+    /**
+     * @param  list<array{url: string, score: int}>  $logoCandidates
+     */
+    private function considerLogo(array &$logoCandidates, string $candidate, string $pageUrl, int $score): void
     {
-        if ($logo !== null) {
+        $resolved = $this->resolveHttpUrl($candidate, $pageUrl);
+        if ($resolved === null) {
             return;
         }
-        $resolved = $this->resolveHttpUrl($candidate, $pageUrl);
-        if ($resolved !== null) {
-            $logo = $resolved;
+        if ($this->isWhiteLogoVariant($resolved)) {
+            $score -= 80;
         }
+        if (preg_match('/-\d{2,4}x\d{2,4}(?=\.)/', $resolved)) {
+            $score -= 30;
+        }
+        $logoCandidates[] = ['url' => $resolved, 'score' => $score];
+    }
+
+    /** @param  list<array{url: string, score: int}>  $logoCandidates */
+    private function chooseLogo(array $logoCandidates): ?string
+    {
+        $bestUrl = null;
+        $bestScore = null;
+        foreach ($logoCandidates as $candidate) {
+            $score = (int) $candidate['score'];
+            if ($bestScore === null || $score > $bestScore) {
+                $bestScore = $score;
+                $bestUrl = $candidate['url'];
+            }
+        }
+
+        return $bestUrl;
+    }
+
+    private function isWhiteLogoVariant(string $url): bool
+    {
+        $path = strtolower((string) (parse_url($url, PHP_URL_PATH) ?? $url));
+
+        return (bool) preg_match('/(?:^|[_\-\/])white(?:[_\-\.]|$)|white-line|white-letter|all-white/', $path);
     }
 
     private function normalizeTagCandidate(string $raw): string
@@ -701,7 +1077,7 @@ class SupplierWebsiteDataExtractor
     {
         $candidates = [];
         foreach ($addresses as $addr) {
-            $addr = $this->normalizeAddressFormatting(trim($addr));
+            $addr = $this->cleanAddress($addr);
             if ($addr === '' || $this->isSpuriousAddress($addr)) {
                 continue;
             }

@@ -42,10 +42,14 @@
   <div class="cp-projects-scope-bar">
     <div class="cp-projects-scope-head">
       <div class="cp-projects-scope-start">
-        <div class="cp-projects-scope-toggles" role="navigation" aria-label="Project list scope">
+        <div class="cp-projects-scope-toggles" role="navigation" aria-label="Project list scope" data-admin-list-sync="project-scope">
           <a href="{{ route('admin.client-projects.index', $toggleQueryBase('ongoing')) }}"
              class="cp-projects-scope-chip {{ $isOngoingList ? 'cp-projects-scope-chip--active' : '' }}"
              aria-current="{{ $isOngoingList ? 'page' : 'false' }}"
+             data-admin-list-chip
+             data-filter-name="list"
+             data-filter-value="ongoing"
+             data-filter-toggle="off"
              title="Hide Completed and Rejected (focus on work in motion).">
             <i class="fa fa-filter" aria-hidden="true"></i>
             <span>Ongoing pipeline</span>
@@ -53,6 +57,10 @@
           <a href="{{ route('admin.client-projects.index', $toggleQueryBase('all')) }}"
              class="cp-projects-scope-chip {{ ! $isOngoingList ? 'cp-projects-scope-chip--active' : '' }}"
              aria-current="{{ ! $isOngoingList ? 'page' : 'false' }}"
+             data-admin-list-chip
+             data-filter-name="list"
+             data-filter-value="all"
+             data-filter-toggle="off"
              title="Include Completed and Rejected with every other status.">
             <i class="fa fa-th-large" aria-hidden="true"></i>
             <span>All projects</span>
@@ -94,7 +102,7 @@
         </span>
       </summary>
       <div class="cp-filter-accordion__body" id="admin-filters-client-projects-panel">
-        <form method="get" action="{{ route('admin.client-projects.index') }}" class="cp-filters cp-filters--modern">
+        <form method="get" action="{{ route('admin.client-projects.index') }}" class="cp-filters cp-filters--modern" data-admin-list-filters>
           <input type="hidden" name="list" value="{{ $filters['list'] ?? 'ongoing' }}">
           <input type="hidden" name="per_page" value="{{ $perPage }}">
           <div class="cp-filter cp-filter--search">
@@ -119,14 +127,21 @@
             <input class="admin-input" type="date" id="cp-filter-to" name="to" value="{{ $filters['to'] }}">
           </div>
           <div class="cp-filter cp-filter--actions">
-            <button type="submit" class="admin-btn admin-btn--primary admin-btn--sm cp-filter-apply-btn">Apply</button>
-            <a href="{{ route('admin.client-projects.index', ['list' => $filters['list'] ?? 'ongoing']) }}" class="admin-btn admin-btn--ghost admin-btn--sm cp-filter-reset-btn">Reset</a>
+            @include('admin.partials.list_filter_actions', [
+              'resetFormId' => 'admin-list-reset-client-projects',
+              'resetClass' => 'admin-btn admin-btn--ghost admin-btn--sm cp-filter-reset-btn',
+            ])
           </div>
         </form>
+        @include('admin.partials.list_filter_reset_form', [
+          'resetFormId' => 'admin-list-reset-client-projects',
+          'resetAction' => route('admin.client-projects.index'),
+          'resetParams' => ['list' => $filters['list'] ?? 'ongoing'],
+        ])
       </div>
     </details>
 
-    <div class="cp-projects-quick-status" role="toolbar" aria-label="Quick status filters">
+    <div class="cp-projects-quick-status" role="toolbar" aria-label="Quick status filters" data-admin-list-sync="quick-status">
       <span class="cp-projects-quick-status__label">Quick Filter:</span>
       @foreach ($quickStatusKeys as $statusKey)
         @php
@@ -136,6 +151,9 @@
         <a href="{{ route('admin.client-projects.index', $quickStatusQuery($statusKey)) }}"
            class="cp-badge cp-projects-quick-status-btn @if ($isQuickStatusActive) cp-projects-quick-status-btn--active @endif"
            style="--cp-badge-color: {{ $statusColor }}; background: {{ $statusColor }}20; color: {{ $statusColor }}; border-color: {{ $statusColor }}4d;"
+           data-admin-list-chip
+           data-filter-name="status"
+           data-filter-value="{{ $statusKey }}"
            @if ($isQuickStatusActive) aria-current="true" @endif>
           {{ $statusLabels[$statusKey] }}
         </a>
@@ -144,7 +162,7 @@
   </div>
 
   {{-- Interactive Projects Table Card --}}
-  <section class="admin-card cp-projects-list-card" aria-label="Project list">
+  <section class="admin-card cp-projects-list-card" aria-label="Project list" data-admin-list-results>
     <div class="cp-projects-card-header">
       <div class="cp-projects-card-header__lead">
         <div class="cp-projects-card-header__icon" aria-hidden="true">
@@ -592,7 +610,10 @@
       }
 
       // ─── Inline Quick Note Editing (one-click) ────────────────────────────
-      document.querySelectorAll('[data-cp-inline-note]').forEach(function (noteWrap) {
+      function bindProjectNotes(scope) {
+      (scope || document).querySelectorAll('[data-cp-inline-note]').forEach(function (noteWrap) {
+        if (noteWrap.getAttribute('data-cp-note-bound') === '1') return;
+        noteWrap.setAttribute('data-cp-note-bound', '1');
         var display = noteWrap.querySelector('.cp-inline-note__display');
         var editor = noteWrap.querySelector('.cp-inline-note__editor');
         var input = noteWrap.querySelector('.cp-inline-note__input');
@@ -703,6 +724,7 @@
           commitNote();
         });
       });
+      }
 
       // ─── Inline Status Dropdown (click pill to change status) ────────────
       var activeStatusMenu = null;
@@ -869,7 +891,10 @@
         });
       });
 
-      document.querySelectorAll('[data-cp-inline-status]').forEach(function (wrap) {
+      function bindProjectStatuses(scope) {
+      (scope || document).querySelectorAll('[data-cp-inline-status]').forEach(function (wrap) {
+        if (wrap.getAttribute('data-cp-status-bound') === '1') return;
+        wrap.setAttribute('data-cp-status-bound', '1');
         var trigger = wrap.querySelector('[data-cp-status-trigger]');
         var menu = wrap.querySelector('[data-cp-status-menu]');
         if (!trigger || !menu) return;
@@ -912,6 +937,7 @@
           });
         });
       });
+      }
 
       document.addEventListener('click', function (ev) {
         if (activeStatusMenu && !ev.target.closest('.cp-status-menu') && !ev.target.closest('[data-cp-status-trigger]')) {
@@ -991,9 +1017,13 @@
         return 'mouse';
       }
 
+      function bindProjectContacts(scope) {
+      var root = scope || document;
       // Handle copy buttons (phone & email). Desktop click copies.
-      var copyBtns = document.querySelectorAll('.cp-copy-btn');
+      var copyBtns = root.querySelectorAll('.cp-copy-btn');
       copyBtns.forEach(function (btn) {
+        if (btn.getAttribute('data-cp-copy-bound') === '1') return;
+        btn.setAttribute('data-cp-copy-bound', '1');
         btn.addEventListener('pointerdown', function (ev) {
           notePointer(ev, btn);
         });
@@ -1034,8 +1064,10 @@
 
       // Prevent row navigation when clicking address link. Mouse and touch
       // both follow the maps href. A ghost click after touch does not open it again.
-      var addressLinks = document.querySelectorAll('.cp-client-action-btn--address');
+      var addressLinks = root.querySelectorAll('.cp-client-action-btn--address');
       addressLinks.forEach(function (el) {
+        if (el.getAttribute('data-cp-address-bound') === '1') return;
+        el.setAttribute('data-cp-address-bound', '1');
         el.addEventListener('pointerdown', function (ev) {
           notePointer(ev, el);
         });
@@ -1049,13 +1081,23 @@
       });
 
       // Prevent row navigation or action when clicking disabled buttons
-      var disabledBtns = document.querySelectorAll('.cp-client-action-btn--disabled');
+      var disabledBtns = root.querySelectorAll('.cp-client-action-btn--disabled');
       disabledBtns.forEach(function (btn) {
+        if (btn.getAttribute('data-cp-disabled-bound') === '1') return;
+        btn.setAttribute('data-cp-disabled-bound', '1');
         btn.addEventListener('click', function (ev) {
           ev.preventDefault();
           ev.stopPropagation();
         });
       });
+      }
+
+      window.cpBindProjectListInteractions = function (root) {
+        bindProjectNotes(root || document);
+        bindProjectStatuses(root || document);
+        bindProjectContacts(root || document);
+      };
+      window.cpBindProjectListInteractions(document);
     })();
   </script>
 @endsection

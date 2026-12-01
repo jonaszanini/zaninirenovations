@@ -7,11 +7,18 @@
     'activeCount' => $activeFilterCount,
     'hint' => 'Optional helper text shown inside the open panel.',
   ])
-    <form method="get" class="cp-filters">…</form>
+    <form method="get" class="cp-filters" data-admin-list-filters>…</form>
   @endcomponent
 
   Collapsed by default. Opens when $activeCount > 0 unless the user
   explicitly closed it (localStorage; see public/js/admin-filters-accordion.js).
+
+  Live filtering (public/js/admin-list-filters.js) is the one behavior for
+  every list that uses this accordion: search is debounced, selects, dates,
+  and [data-admin-list-chip] controls apply immediately, and the
+  [data-admin-list-results] region swaps in place. Keep a clipped Apply
+  submit in the form (list_filter_actions) so Enter still works without JS,
+  and a real Reset button that posts list_filter_reset_form.
 --}}
 @php
   $id = $id ?? 'admin-filters';

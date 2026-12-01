@@ -404,6 +404,7 @@
   <script src="{{ asset('js/admin-info-tip.js') }}?v={{ @filemtime(public_path('js/admin-info-tip.js')) ?: time() }}"></script>
   <script src="{{ asset('js/admin-search-select.js') }}?v={{ @filemtime(public_path('js/admin-search-select.js')) ?: time() }}"></script>
   <script src="{{ asset('js/admin-filters-accordion.js') }}?v={{ @filemtime(public_path('js/admin-filters-accordion.js')) ?: time() }}"></script>
+  <script src="{{ asset('js/admin-list-filters.js') }}?v={{ @filemtime(public_path('js/admin-list-filters.js')) ?: time() }}"></script>
   <script>
     (function () {
       var app = document.getElementById('admin-app');

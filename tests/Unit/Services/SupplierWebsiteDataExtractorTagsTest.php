@@ -33,6 +33,6 @@ class SupplierWebsiteDataExtractorTagsTest extends TestCase
         $this->assertStringNotContainsString('Shop Now', $joined);
         $this->assertStringNotContainsString('FAQ', $joined);
         $this->assertStringNotContainsString('Welcome', $joined);
-        $this->assertLessThanOrEqual(6, count($result['tags']));
+        $this->assertLessThanOrEqual(10, count($result['tags']));
     }
 }

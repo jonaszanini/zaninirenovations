@@ -4,12 +4,16 @@
 
 @section('content')
   <div class="bp-list">
-    <div class="bp-list-tabs" role="tablist" aria-label="Comment status">
+    <div class="bp-list-tabs" role="tablist" aria-label="Comment status" data-admin-list-sync="comment-status">
       @foreach (['pending' => 'Pending', 'approved' => 'Approved', 'all' => 'All'] as $key => $label)
         <a href="{{ route('admin.blog.comments.index', array_filter(['status' => $key, 'q' => $q ?: null])) }}"
            class="bp-list-tab {{ $status === $key ? 'is-active' : '' }}"
            role="tab"
-           aria-selected="{{ $status === $key ? 'true' : 'false' }}">
+           aria-selected="{{ $status === $key ? 'true' : 'false' }}"
+           data-admin-list-chip
+           data-filter-name="status"
+           data-filter-value="{{ $key }}"
+           data-filter-toggle="off">
           {{ $label }}
           <span class="bp-list-tab__count">{{ number_format($counts[$key] ?? 0) }}</span>
         </a>
@@ -26,20 +30,26 @@
       'storageKey' => 'admin-filters:blog-comments',
       'activeCount' => $activeFilterCount,
     ])
-      <form method="get" action="{{ route('admin.blog.comments.index') }}" class="cp-filters cp-filters--3col bp-list-filters">
+      <form method="get" action="{{ route('admin.blog.comments.index') }}" class="cp-filters cp-filters--3col bp-list-filters" data-admin-list-filters>
         <input type="hidden" name="status" value="{{ $status }}">
         <div class="cp-filter">
           <label for="bp-comments-q">Search</label>
           <input type="search" id="bp-comments-q" name="q" value="{{ $q }}" placeholder="Author, email, comment, post…" class="admin-input">
         </div>
         <div class="cp-filter cp-filter--actions">
-          <button type="submit" class="admin-btn admin-btn--ghost admin-btn--sm">Apply</button>
-          <a href="{{ route('admin.blog.comments.index', ['status' => $status]) }}" class="admin-btn admin-btn--ghost admin-btn--sm">Reset</a>
+          @include('admin.partials.list_filter_actions', [
+            'resetFormId' => 'admin-list-reset-blog-comments',
+          ])
         </div>
       </form>
+      @include('admin.partials.list_filter_reset_form', [
+        'resetFormId' => 'admin-list-reset-blog-comments',
+        'resetAction' => route('admin.blog.comments.index'),
+        'resetParams' => ['status' => $status],
+      ])
     @endcomponent
 
-    <div class="admin-card">
+    <div class="admin-card" data-admin-list-results>
       <div class="admin-table-scroll">
         <table class="admin-table admin-table--stack">
           <thead>
