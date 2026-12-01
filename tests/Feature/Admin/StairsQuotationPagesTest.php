@@ -49,6 +49,8 @@ class StairsQuotationPagesTest extends IntegrationTestCase
         $project = ClientProject::factory()->create([
             'status' => ClientProject::STATUS_VISIT_SCHEDULED,
             'billing_type' => ClientProject::BILLING_FIXED,
+            // Blade escapes this apostrophe to &#039;. assertSee matches that.
+            'client_name' => "Edgardo O'Keefe",
         ]);
         $materialId = StairsMaterialType::query()->orderBy('sort_order')->value('id');
         $this->assertNotNull($materialId);
@@ -72,8 +74,8 @@ class StairsQuotationPagesTest extends IntegrationTestCase
 
         $edit = $this->get(route('admin.quotations.stairs.edit', $quote))
             ->assertOk()
+            ->assertSee($project->client_name)
             ->getContent();
-        $this->assertStringContainsString($project->client_name, $edit);
         $this->assertStringContainsString('data-qh-footer', $edit);
         $this->assertStringContainsString('aria-label="About Stair configuration"', $edit);
 
