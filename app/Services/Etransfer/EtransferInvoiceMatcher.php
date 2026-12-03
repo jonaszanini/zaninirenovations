@@ -122,6 +122,7 @@ class EtransferInvoiceMatcher
 
             $clientName = trim((string) ($project->invoiceBillToName() ?: $project->client_name));
             $alreadyPaid = $invoice->isPaid();
+            $notIssued = ! $alreadyPaid && ! $invoice->isRefunded() && ! $invoice->hasBeenIssued();
             $outstanding = $this->outstandingBalance($invoice);
             $amountMatched = ! $alreadyPaid && (
                 $this->amountsMatch($amount, $outstanding)
@@ -135,7 +136,7 @@ class EtransferInvoiceMatcher
             $shortConfirmed = $shortCited && ($sameClient || $amountMatched);
             $mentioned = $fullCited || $shortConfirmed;
 
-            if ($alreadyPaid && ! $mentioned) {
+            if (($alreadyPaid || $notIssued) && ! $mentioned) {
                 continue;
             }
 
@@ -145,6 +146,8 @@ class EtransferInvoiceMatcher
 
             if ($alreadyPaid) {
                 $reasons[] = self::REASON_ALREADY_PAID;
+            } elseif ($notIssued) {
+                $reasons[] = 'Draft invoice';
             }
 
             if ($fullCited) {
@@ -203,6 +206,7 @@ class EtransferInvoiceMatcher
                 'status' => (string) $invoice->status,
                 'score' => $score,
                 'already_paid' => $alreadyPaid,
+                'not_issued' => $notIssued,
                 'citation' => $citation,
                 'reasons' => $reasons,
             ];
@@ -231,13 +235,17 @@ class EtransferInvoiceMatcher
      *   recordable: bool,
      *   ambiguous: bool,
      *   already_paid: bool,
+     *   not_issued: bool,
      *   ambiguous_reason: ?string,
      *   ambiguous_labels: list<array{invoice_number: string, client_name: string}>
      * }
      */
     public function interpret(array $ranked): array
     {
-        $open = array_values(array_filter($ranked, fn (array $row) => empty($row['already_paid'])));
+        $open = array_values(array_filter(
+            $ranked,
+            fn (array $row) => empty($row['already_paid']) && empty($row['not_issued'])
+        ));
         $openFull = array_values(array_filter($open, fn (array $row) => ($row['citation'] ?? null) === self::CITATION_FULL));
         $openShort = array_values(array_filter($open, fn (array $row) => ($row['citation'] ?? null) === self::CITATION_SHORT));
         $amountOpen = array_values(array_filter($open, fn (array $row) => $this->hasAmountReason($row)));
@@ -293,6 +301,14 @@ class EtransferInvoiceMatcher
             return $this->decision($shortPaid[0], false, false);
         }
 
+        $citedUnissued = array_values(array_filter(
+            $ranked,
+            fn (array $row) => ! empty($row['not_issued']) && ($row['citation'] ?? null) !== null
+        ));
+        if ($citedUnissued !== []) {
+            return $this->decision($citedUnissued[0], false, false);
+        }
+
         return $this->decision(null, false, false);
     }
 
@@ -303,6 +319,7 @@ class EtransferInvoiceMatcher
      *   recordable: bool,
      *   ambiguous: bool,
      *   already_paid: bool,
+     *   not_issued: bool,
      *   ambiguous_reason: ?string,
      *   ambiguous_labels: list<array{invoice_number: string, client_name: string}>
      * }
@@ -340,7 +357,10 @@ class EtransferInvoiceMatcher
     }
 
     /**
-     * Unpaid invoices that can still receive a payment (draft or sent).
+     * Issued unpaid invoices that can still receive a payment.
+     *
+     * Drafts that have never been sent are excluded. Status "sent" counts
+     * even without an email timestamp, and a draft with sent_at set counts too.
      *
      * @return Collection<int, ClientProjectInvoice>
      */
@@ -348,11 +368,14 @@ class EtransferInvoiceMatcher
     {
         return ClientProjectInvoice::query()
             ->with(['project.client', 'project.installments'])
-            ->whereIn('status', [
-                ClientProjectInvoice::STATUS_DRAFT,
-                ClientProjectInvoice::STATUS_SENT,
-            ])
             ->where('total', '>', 0)
+            ->where(function ($query) {
+                $query->where('status', ClientProjectInvoice::STATUS_SENT)
+                    ->orWhere(function ($query) {
+                        $query->where('status', ClientProjectInvoice::STATUS_DRAFT)
+                            ->whereNotNull('sent_at');
+                    });
+            })
             ->orderByDesc('sent_at')
             ->orderByDesc('id')
             ->limit(400)
@@ -401,6 +424,7 @@ class EtransferInvoiceMatcher
      *   recordable: bool,
      *   ambiguous: bool,
      *   already_paid: bool,
+     *   not_issued: bool,
      *   ambiguous_reason: ?string,
      *   ambiguous_labels: list<array{invoice_number: string, client_name: string}>
      * }
@@ -420,6 +444,7 @@ class EtransferInvoiceMatcher
             'recordable' => $recordable,
             'ambiguous' => $ambiguous,
             'already_paid' => $best !== null && ! empty($best['already_paid']),
+            'not_issued' => $best !== null && ! empty($best['not_issued']),
             'ambiguous_reason' => $ambiguous ? $ambiguousReason : null,
             'ambiguous_labels' => $ambiguous ? $labels : [],
         ];

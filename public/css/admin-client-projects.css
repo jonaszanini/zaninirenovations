@@ -7003,9 +7003,40 @@ a:hover .cp-expense-receipt-pdf {
 }
 
 .cp-invoice-actions .cp-action-icon-btn:hover .cp-action-tooltip,
-.cp-invoice-actions .cp-action-icon-btn:focus-visible .cp-action-tooltip {
+.cp-invoice-actions .cp-action-icon-btn:focus-visible .cp-action-tooltip,
+.cp-invoice-actions .cp-markpaid-disabled:hover .cp-action-tooltip,
+.cp-invoice-actions .cp-markpaid-disabled:focus-within .cp-action-tooltip {
   opacity: 1;
   visibility: visible;
+}
+
+.cp-markpaid-disabled {
+  position: relative;
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+.cp-markpaid-disabled .admin-btn--primary:disabled,
+.cp-markpaid-disabled .admin-btn--primary[aria-disabled="true"] {
+  background: var(--admin-surface);
+  color: var(--admin-muted);
+  border-color: var(--admin-border);
+  opacity: 1;
+}
+
+.admin-btn--success:disabled,
+.admin-btn--success[aria-disabled="true"] {
+  background: var(--admin-surface);
+  color: var(--admin-muted);
+  border-color: var(--admin-border);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.admin-btn--success:disabled:hover,
+.admin-btn--success[aria-disabled="true"]:hover {
+  background: var(--admin-surface);
+  color: var(--admin-muted);
 }
 
 .cp-invoice-actions .admin-btn {

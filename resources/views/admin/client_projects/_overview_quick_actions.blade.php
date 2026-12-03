@@ -198,7 +198,13 @@
         $invCanMarkPaid = ! $latestInvoice->isSettled()
             && ! $isClosed
             && $invHasContent
-            && $invTotal > 0;
+            && $invTotal > 0
+            && $latestInvoice->hasBeenIssued();
+        $invMarkPaidUnissued = ! $latestInvoice->isSettled()
+            && ! $isClosed
+            && $invHasContent
+            && $invTotal > 0
+            && ! $latestInvoice->hasBeenIssued();
         $invShowMarkPaidStatusPicker = $project->invoices
             ->where('status', \App\Models\ClientProjectInvoice::STATUS_PAID)
             ->isEmpty() && ! $isClosed;
@@ -300,6 +306,16 @@
                     data-cp-markpaid-first-paid="{{ $invShowMarkPaidStatusPicker ? '1' : '0' }}">
               <i class="fa fa-check" aria-hidden="true"></i> Mark paid
             </button>
+          @elseif ($invMarkPaidUnissued)
+            <span class="cp-markpaid-disabled" title="Send the invoice first">
+              <button type="button"
+                      class="admin-btn admin-btn--success admin-btn--sm"
+                      disabled
+                      aria-disabled="true"
+                      aria-label="Mark paid">
+                <i class="fa fa-check" aria-hidden="true"></i> Mark paid
+              </button>
+            </span>
           @endif
 
           @if ($invCanStopReminders)

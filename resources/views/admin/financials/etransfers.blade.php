@@ -50,6 +50,7 @@
           $best = $row['best'];
           $bestRecordable = ! empty($row['bestRecordable']);
           $alreadyPaid = ! empty($row['alreadyPaid']) || ! empty($best['already_paid']);
+          $notIssued = ! empty($row['notIssued']) || ! empty($best['not_issued']);
           $ambiguous = ! empty($row['ambiguous']);
           $ambiguousReason = $row['ambiguousReason'] ?? null;
           $ambiguousLabels = $row['ambiguousLabels'] ?? [];
@@ -101,7 +102,7 @@
                   @endif
                 </div>
               @elseif ($best)
-                <div class="et-card__match-label">{{ $alreadyPaid ? 'Invoice in memo' : 'Best match' }}</div>
+                <div class="et-card__match-label">{{ $alreadyPaid ? 'Invoice in memo' : ($notIssued ? 'Draft invoice' : 'Best match') }}</div>
                 <div class="et-card__match-title">
                   {{ $best['invoice_number'] }}
                   · {{ $alreadyPaid ? 'Already paid' : ClientProject::formatMoney($best['outstanding']) }}
@@ -156,9 +157,11 @@
                 </div>
               </form>
               <div class="et-card__btns">
-                <button type="submit" form="et-record-{{ $notice->id }}" class="admin-btn admin-btn--primary" @disabled(! $bestRecordable)>
-                  Record payment
-                </button>
+                <span class="et-record-submit" @if ($notIssued) title="Send the invoice first" @endif>
+                  <button type="submit" form="et-record-{{ $notice->id }}" class="admin-btn admin-btn--primary" @disabled(! $bestRecordable) @if (! $bestRecordable) aria-disabled="true" @endif @if ($notIssued) title="Send the invoice first" @endif>
+                    Record payment
+                  </button>
+                </span>
                 <form method="post" action="{{ route('admin.financials.etransfers.ignore', $notice) }}" class="et-ignore-form">
                   @csrf
                   <button type="submit" class="admin-btn admin-btn--ghost">Ignore</button>
@@ -169,6 +172,13 @@
                   Record disabled — invoice already paid
                   <x-admin.info-tip label="Already paid">
                     This invoice is already marked paid, so Record payment stays off until you pick a different open invoice.
+                  </x-admin.info-tip>
+                </div>
+              @elseif ($notIssued)
+                <div class="et-card__record-note" data-et-record-note>
+                  Record disabled
+                  <x-admin.info-tip label="Send the invoice first">
+                    This invoice is still a draft. Send it before recording a payment.
                   </x-admin.info-tip>
                 </div>
               @endif

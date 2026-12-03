@@ -41,7 +41,7 @@ class MarkPaidInvoiceTest extends IntegrationTestCase
     {
         $this->actingAsAdmin();
         $project = ClientProject::factory()->create();
-        $invoice = ClientProjectInvoice::factory()->for($project, 'project')->create([
+        $invoice = ClientProjectInvoice::factory()->for($project, 'project')->sent()->create([
             'items' => [],
             'subtotal' => 0,
             'hst' => 0,
@@ -87,7 +87,7 @@ class MarkPaidInvoiceTest extends IntegrationTestCase
     {
         $this->actingAsAdmin();
         $project = ClientProject::factory()->create();
-        $invoice = ClientProjectInvoice::factory()->for($project, 'project')->create();
+        $invoice = ClientProjectInvoice::factory()->for($project, 'project')->sent()->create();
 
         $this->post(route('admin.client-projects.invoices.mark-paid', [$project, $invoice]), [
             'paid_on' => now()->toDateString(),

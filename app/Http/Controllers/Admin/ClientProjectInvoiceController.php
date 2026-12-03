@@ -713,10 +713,10 @@ class ClientProjectInvoiceController extends Controller
                 : 'This invoice is already marked paid.');
         }
 
-        // Drafts can be marked paid too (e.g. client paid in person/cash and
-        // we skipped the email/SMS step). We only require the invoice to
-        // have something to put on the receipt — at least one line item
-        // and a non-zero total.
+        if (! $invoice->hasBeenIssued()) {
+            return back()->with('error', 'Send the invoice first. Draft invoices cannot be marked paid.');
+        }
+
         if (! $invoice->hasContent() || (float) $invoice->total <= 0) {
             return back()->with('error', 'Add at least one line item with a description and amount before marking the invoice paid.');
         }

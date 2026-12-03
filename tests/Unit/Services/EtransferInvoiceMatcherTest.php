@@ -572,6 +572,62 @@ TXT);
         $this->assertSame(EtransferInvoiceMatcher::DEFAULT_MIN_MATCH_SCORE, $invalid->minMatchScore());
     }
 
+    public function test_cited_draft_invoice_is_not_recordable(): void
+    {
+        $draft = $this->makeInvoice(70, 'INV-2026-0266', 500.00, 'Pat Lee', 'pat@example.test');
+        $draft->status = ClientProjectInvoice::STATUS_DRAFT;
+        $draft->sent_at = null;
+
+        $notice = new EtransferNotice([
+            'sender_name' => 'Pat Lee',
+            'sender_email' => 'pat@example.test',
+            'amount' => 500.00,
+            'message' => 'INV-2026-0266',
+        ]);
+
+        $suggestion = $this->matcher->suggest($notice, collect([$draft]));
+
+        $this->assertFalse($suggestion['recordable']);
+        $this->assertTrue($suggestion['not_issued']);
+        $this->assertSame(70, $suggestion['best']['invoice_id']);
+    }
+
+    public function test_uncited_draft_is_not_suggested_for_payment(): void
+    {
+        $draft = $this->makeInvoice(72, 'INV-2026-0268', 500.00, 'Pat Lee', 'pat@example.test');
+        $draft->status = ClientProjectInvoice::STATUS_DRAFT;
+        $draft->sent_at = null;
+
+        $notice = new EtransferNotice([
+            'sender_name' => 'Pat Lee',
+            'sender_email' => 'pat@example.test',
+            'amount' => 500.00,
+            'message' => 'kitchen deposit',
+        ]);
+
+        $this->assertSame([], $this->matcher->rank($notice, collect([$draft])));
+    }
+
+    public function test_mark_as_sent_without_email_timestamp_stays_recordable(): void
+    {
+        $sent = $this->makeInvoice(71, 'INV-2026-0267', 500.00, 'Pat Lee', 'pat@example.test');
+        $sent->status = ClientProjectInvoice::STATUS_SENT;
+        $sent->sent_at = null;
+
+        $notice = new EtransferNotice([
+            'sender_name' => 'Pat Lee',
+            'sender_email' => 'pat@example.test',
+            'amount' => 500.00,
+            'message' => 'kitchen deposit',
+        ]);
+
+        $suggestion = $this->matcher->suggest($notice, collect([$sent]));
+
+        $this->assertTrue($suggestion['recordable']);
+        $this->assertFalse($suggestion['not_issued']);
+        $this->assertSame(71, $suggestion['best']['invoice_id']);
+    }
+
     public function test_last_name_similarity(): void
     {
         $score = $this->matcher->nameSimilarity('Jane Citizen', 'J. Citizen');

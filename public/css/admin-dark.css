@@ -3690,6 +3690,22 @@ html.admin-dark .admin-btn--success i.fa,
 html.admin-dark .admin-btn--success .fa {
   color: inherit;
 }
+html.admin-dark .admin-btn--success:disabled,
+html.admin-dark .admin-btn--success[aria-disabled="true"],
+html.admin-dark .admin-btn--success:disabled:hover,
+html.admin-dark .admin-btn--success[aria-disabled="true"]:hover,
+html.admin-dark .cp-markpaid-disabled .admin-btn--primary:disabled,
+html.admin-dark .cp-markpaid-disabled .admin-btn--primary[aria-disabled="true"] {
+  background: var(--admin-surface);
+  color: var(--admin-muted);
+  border-color: var(--admin-border);
+  opacity: 1;
+}
+html.admin-dark .admin-actions-dropdown__item:disabled,
+html.admin-dark .admin-actions-dropdown__item[aria-disabled="true"] {
+  color: var(--admin-muted);
+  background: transparent;
+}
 
 html.admin-dark .cp-invoice-send-warning-link:hover {
   color: #7dd3fc !important;
