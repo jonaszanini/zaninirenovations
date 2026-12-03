@@ -311,6 +311,22 @@ class ClientProjectInvoice extends Model
         return $this->sent_at !== null;
     }
 
+    /**
+     * True once the invoice has been issued.
+     *
+     * Status "sent" counts even when no email went out (a manual mark-as-sent).
+     * A sent_at timestamp also counts, including a draft whose email was recorded
+     * without the status column moving.
+     */
+    public function hasBeenIssued(): bool
+    {
+        if (in_array($this->status, [self::STATUS_SENT, self::STATUS_PAID, self::STATUS_REFUNDED], true)) {
+            return true;
+        }
+
+        return $this->sent_at !== null;
+    }
+
     /** True when the daily past-due reminder job should skip this invoice. */
     public function dailyRemindersPaused(): bool
     {

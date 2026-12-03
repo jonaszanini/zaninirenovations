@@ -58,6 +58,10 @@ class MarkInvoicePaidService
                 : 'This invoice is already marked paid.'];
         }
 
+        if (! $invoice->hasBeenIssued()) {
+            return ['ok' => false, 'error' => 'Send the invoice first. Draft invoices cannot be marked paid.'];
+        }
+
         if (! $invoice->hasContent() || (float) $invoice->total <= 0) {
             return ['ok' => false, 'error' => 'Add at least one line item with a description and amount before marking the invoice paid.'];
         }

@@ -243,6 +243,10 @@ class ClientProjectFinanceController extends Controller
         // An installment with an open invoice must use the same mark-paid
         // path as a regular invoice. Flipping only is_paid left the invoice
         // Sent, kept reminders running, and never emailed a receipt.
+        if ($linkedInvoice && ! $linkedInvoice->hasBeenIssued()) {
+            return back()->with('error', 'Send the invoice first. Draft invoices cannot be marked paid.');
+        }
+
         if ($linkedInvoice) {
             $allowedStatusesOnFirstPaid = array_values(array_filter(
                 ClientProject::statuses(),

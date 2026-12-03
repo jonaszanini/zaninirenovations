@@ -5135,6 +5135,24 @@ button.admin-actions-dropdown__item {
   font-weight: inherit;
 }
 
+.admin-actions-dropdown__menu .cp-markpaid-disabled {
+  display: block;
+  width: 100%;
+}
+
+.admin-actions-dropdown__item:disabled,
+.admin-actions-dropdown__item[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+  color: var(--admin-muted);
+  pointer-events: none;
+}
+
+.admin-actions-dropdown__item:disabled:hover,
+.admin-actions-dropdown__item[aria-disabled="true"]:hover {
+  background: none;
+}
+
 /* Desktop: show regular buttons, hide dropdown */
 @media (min-width: 768px) {
   .admin-table-actions .admin-actions-dropdown {

@@ -55,6 +55,7 @@ class EtransferNoticeController extends Controller
                     'ambiguousReason' => null,
                     'ambiguousLabels' => [],
                     'alreadyPaid' => false,
+                    'notIssued' => false,
                 ];
             }
 
@@ -69,6 +70,7 @@ class EtransferNoticeController extends Controller
                 'ambiguousReason' => $suggestion['ambiguous_reason'] ?? null,
                 'ambiguousLabels' => $suggestion['ambiguous_labels'] ?? [],
                 'alreadyPaid' => $suggestion['already_paid'],
+                'notIssued' => $suggestion['not_issued'] ?? false,
             ];
         });
 

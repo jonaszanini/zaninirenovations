@@ -815,6 +815,10 @@
       document.addEventListener('click', function (e) {
         var t = e.target.closest('[data-cp-markpaid-url]');
         if (t) {
+          if (t.disabled || t.getAttribute('aria-disabled') === 'true') {
+            e.preventDefault();
+            return;
+          }
           e.preventDefault();
           openModal(t);
           return;

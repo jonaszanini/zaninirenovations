@@ -375,10 +375,21 @@
               <td data-label="Actions" class="cp-installment-actions-cell">
                 @php
                   $finMarkPaidViaInvoice = $finInvoice && ! $finInvoice->isSettled();
+                  $finMarkPaidUnissued = $finMarkPaidViaInvoice && ! $finInvoice->hasBeenIssued();
                   $finFirstPaid = $project->invoices->where('status', \App\Models\ClientProjectInvoice::STATUS_PAID)->isEmpty()
                       && ! $project->isClosed();
                 @endphp
-                @if ($finMarkPaidViaInvoice)
+                @if ($finMarkPaidUnissued)
+                  <span class="cp-markpaid-disabled" title="Send the invoice first">
+                    <button type="button"
+                            class="admin-btn admin-btn--primary admin-btn--sm"
+                            disabled
+                            aria-disabled="true"
+                            aria-label="Mark paid">
+                      Mark paid
+                    </button>
+                  </span>
+                @elseif ($finMarkPaidViaInvoice)
                   <button type="button"
                           class="admin-btn admin-btn--primary admin-btn--sm"
                           data-cp-markpaid-url="{{ route('admin.client-projects.invoices.mark-paid', [$project, $finInvoice]) }}"

@@ -3,6 +3,7 @@ tests/Feature/SharedWorksNormalizedLabelMigrationTest.php
 tests/Feature/QuoteAcceptance
 tests/Feature/Etransfer
 tests/Feature/Invoices/MarkPaidInvoiceTest.php
+tests/Feature/Invoices/DraftInvoiceMarkPaidTest.php
 tests/Feature/Invoices/InstallmentMarkPaidTest.php
 tests/Feature/Invoices/RepairPaidInvoiceMismatchTest.php
 tests/Feature/Admin/PendingCustomerStatusTest.php

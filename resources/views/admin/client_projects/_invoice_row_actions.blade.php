@@ -98,7 +98,10 @@
   $pauseConfirm = '';
   $deleteConfirm = 'Delete this draft invoice? This cannot be undone.';
   if ($invoice) {
-      $canMarkPaid = ! $invoice->isSettled() && $invoice->hasContent() && (float) $invoice->total > 0;
+      $canMarkPaid = ! $invoice->isSettled()
+          && $invoice->hasBeenIssued()
+          && $invoice->hasContent()
+          && (float) $invoice->total > 0;
       $canRefund = $invoice->isPaid() && $invoice->refundableBalance() >= 0.01;
       $showPaymentReceipt = $invoice->isPaid() || $invoice->isRefunded();
       if ($invoice->isSent()) {
@@ -295,12 +298,16 @@
   </div>
 @else
   @php
-    $canMarkPaid = $invoice->hasContent() && (float) $invoice->total > 0;
-    $markPaidTitle = $canMarkPaid
-      ? ($invoice->isSent()
-          ? 'Mark as paid and generate a receipt.'
-          : 'Mark this draft invoice as paid (e.g. cash payment) and generate a receipt.')
-      : 'Add at least one line item with a description and amount before marking paid.';
+    $markPaidHasAmount = $invoice->hasContent() && (float) $invoice->total > 0;
+    $markPaidUnissued = ! $invoice->hasBeenIssued();
+    $canMarkPaid = $markPaidHasAmount && ! $markPaidUnissued;
+    if ($markPaidUnissued) {
+        $markPaidTitle = 'Send the invoice first';
+    } elseif ($canMarkPaid) {
+        $markPaidTitle = 'Mark as paid and generate a receipt.';
+    } else {
+        $markPaidTitle = 'Add at least one line item with a description and amount before marking paid.';
+    }
     $pauseConfirm = $invoice->dailyRemindersPaused()
       ? "Resume daily payment reminders for invoice {$invoice->invoice_number}? The client will be emailed or texted again each day this invoice stays unpaid past the due date."
       : "Stop daily payment reminders for invoice {$invoice->invoice_number}? The invoice stays on this line. You can still send a one-off reminder, or resume daily reminders later.";
@@ -382,6 +389,13 @@
             'amount' => number_format((float) $invoice->total, 2, '.', ''),
             'invoiceLabel' => 'Invoice #' . $invoice->invoice_number,
             'firstPaid' => $showMarkPaidStatusPicker ? '1' : '0',
+        ];
+    } elseif (! $invoice->isSettled()) {
+        $invoiceDropdownItems[] = [
+            'type' => 'markpaid-disabled',
+            'icon' => 'fa-check',
+            'label' => 'Mark paid',
+            'title' => $markPaidTitle,
         ];
     }
     if ($canRefund) {
@@ -550,19 +564,9 @@
       </form>
     @endif
 
-    {{-- Mark as paid — available on any non-paid invoice with content,
-         even drafts. Useful when the client paid in person/cash and we
-         skip the email/SMS step. We still require line items + a total so
-         the receipt PDF has something meaningful to render. --}}
+    {{-- Mark as paid only after the invoice has been sent or otherwise issued.
+         Drafts stay on the row, muted and not clickable, until then. --}}
     @unless ($invoice->isSettled())
-      @php
-        $canMarkPaid = $invoice->hasContent() && (float) $invoice->total> 0;
-        $markPaidTitle = $canMarkPaid
-          ? ($invoice->isSent()
-              ? 'Mark as paid and generate a receipt.'
-              : 'Mark this draft invoice as paid (e.g. cash payment) and generate a receipt.')
-          : 'Add at least one line item with a description and amount before marking paid.';
-      @endphp
       @if ($canMarkPaid)
         <button type="button"
                 class="admin-btn admin-btn--success admin-btn--sm cp-action-icon-btn"
@@ -575,13 +579,16 @@
           <span class="cp-action-tooltip">Mark paid</span>
         </button>
       @else
-        <button type="button"
-                class="admin-btn admin-btn--success admin-btn--sm cp-action-icon-btn"
-                disabled
-                aria-label="Mark paid">
-          <i class="fa fa-check" aria-hidden="true"></i>
-          <span class="cp-action-tooltip">Mark paid</span>
-        </button>
+        <span class="cp-markpaid-disabled" title="{{ $markPaidTitle }}">
+          <button type="button"
+                  class="admin-btn admin-btn--success admin-btn--sm cp-action-icon-btn"
+                  disabled
+                  aria-disabled="true"
+                  aria-label="Mark paid">
+            <i class="fa fa-check" aria-hidden="true"></i>
+            <span class="cp-action-tooltip">{{ $markPaidTitle }}</span>
+          </button>
+        </span>
       @endif
     @endunless
 
@@ -702,6 +709,16 @@
                 <i class="fa {{ $item['icon'] }}" aria-hidden="true"></i>
                 {{ $item['label'] }}
               </button>
+            @elseif ($item['type'] === 'markpaid-disabled')
+              <span class="cp-markpaid-disabled" title="{{ $item['title'] }}">
+                <button type="button"
+                        class="admin-actions-dropdown__item"
+                        disabled
+                        aria-disabled="true">
+                  <i class="fa {{ $item['icon'] }}" aria-hidden="true"></i>
+                  {{ $item['label'] }}
+                </button>
+              </span>
             @endif
           @endforeach
         </div>
