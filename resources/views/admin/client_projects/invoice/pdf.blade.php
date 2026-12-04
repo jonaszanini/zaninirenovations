@@ -17,8 +17,10 @@
     $total = (float) $invoice->total;
 
     $fmt = fn ($n) => 'CA$'.number_format((float) $n, 2, '.', ',');
-    $grossPdf = $invoice->grossLineSubtotal();
+    $grossPdf = $invoice->discountablePreTaxGross();
+    $materialsPdf = $invoice->materialIncludedTotal();
     $discPdf = $invoice->effectiveDiscountAmount();
+    $pdfLines = $invoice->clientPdfLines();
     $showDiscPdf = !$invoice->isManual()
       && $invoice->installment_number !== null
       && $discPdf> 0.0001;
@@ -484,9 +486,19 @@
       </tr>
     </thead>
     <tbody>
-      @forelse ($items as $row)
+      @forelse ($pdfLines as $row)
+        @if (!empty($row['heading']) && ($row['heading'] !== ($pdfLines[$loop->index - 1]['heading'] ?? null)))
+          <tr>
+            <td colspan="2" style="font-weight:700;padding-top:8pt;">{{ $row['heading'] }}</td>
+          </tr>
+        @endif
         <tr>
-          <td>{{ $row['description'] }}</td>
+          <td>
+            {{ $row['description'] }}
+            @if (!empty($row['hst_included']))
+              <span style="color:#4b5563;"> (HST included)</span>
+            @endif
+          </td>
           <td class="amount">{{ $fmt($row['amount']) }}</td>
         </tr>
       @empty
@@ -500,7 +512,7 @@
     <tfoot>
       @if ($showDiscPdf)
         <tr>
-          <td class="totals-label">Subtotal (line items)</td>
+          <td class="totals-label">Subtotal (pre-tax)</td>
           <td class="amount">{{ $fmt($grossPdf) }}</td>
         </tr>
         <tr>
@@ -513,7 +525,7 @@
         </tr>
       @else
       <tr>
-        <td class="totals-label">Subtotal</td>
+        <td class="totals-label">{{ $materialsPdf > 0.0001 ? 'Subtotal (pre-tax)' : 'Subtotal' }}</td>
         <td class="amount">{{ $fmt($subtotal) }}</td>
       </tr>
       @endif
@@ -527,6 +539,12 @@
         <tr>
           <td class="totals-label">{{ $invoice->hstPdfRowLabel() }}</td>
           <td class="amount">{{ $fmt($hst) }}</td>
+        </tr>
+      @endif
+      @if ($materialsPdf > 0.0001)
+        <tr>
+          <td class="totals-label">Extra materials (HST included)</td>
+          <td class="amount">{{ $fmt($materialsPdf) }}</td>
         </tr>
       @endif
       <tr class="grand">

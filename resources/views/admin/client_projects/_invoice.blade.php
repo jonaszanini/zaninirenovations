@@ -986,7 +986,7 @@
       'name' => '',
       'checked' => true,
       'label' => 'Attach expense receipts ('.$invoiceExpenseReceiptCount.')',
-      'info' => 'Receipt files saved on this project\'s expenses. File names match the Expenses numbers. If the email would be too large, only what fits is attached and the rest are available on request.',
+      'info' => 'Receipt files saved on this project\'s expenses. When this invoice has material lines linked to expenses, only those receipts are attached. Otherwise every project receipt is attached. File names match the Expenses numbers. If the email would be too large, only what fits is attached and the rest are available on request.',
     ])
   </template>
 @endif

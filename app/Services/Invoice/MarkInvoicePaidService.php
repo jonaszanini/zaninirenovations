@@ -102,7 +102,9 @@ class MarkInvoicePaidService
                     $wasPaid = (bool) $installment->is_paid;
 
                     if (! $project->isHourly()) {
-                        $installment->amount = round(max(0.0, (float) $invoice->subtotal), 2);
+                        // Extras stay on the invoice. The payment-plan amount
+                        // is only the installment portion (after special terms).
+                        $installment->amount = $invoice->billedInstallmentPreTax();
                     }
 
                     if (! $wasPaid) {

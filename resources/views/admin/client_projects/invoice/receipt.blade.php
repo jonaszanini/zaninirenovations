@@ -312,6 +312,12 @@
           <td class="value" style="font-weight:400;color:#4b5563;">{{ $fmt($invoice->hst) }}</td>
         </tr>
       @endif
+      @if ($invoice->materialIncludedTotal() > 0.0001)
+        <tr>
+          <td class="label">Extra materials (HST included)</td>
+          <td class="value" style="font-weight:400;color:#4b5563;">{{ $fmt($invoice->materialIncludedTotal()) }}</td>
+        </tr>
+      @endif
     @endif
     <tr>
       <td class="label">Invoice total</td>
