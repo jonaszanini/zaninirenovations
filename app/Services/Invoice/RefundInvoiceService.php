@@ -93,6 +93,10 @@ class RefundInvoiceService
             $invoice->refund_pdf_path = $relativePath;
             $invoice->save();
 
+            if ($full) {
+                app(InvoiceTotalsCalculator::class)->releaseExpenseLinks($invoice);
+            }
+
             if ($full && ! $invoice->isManual()) {
                 $installment = $project->installments()
                     ->orderBy('sort_order')

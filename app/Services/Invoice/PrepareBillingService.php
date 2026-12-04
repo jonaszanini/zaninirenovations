@@ -347,7 +347,18 @@ class PrepareBillingService
         if ($rows === []) {
             $rows = $this->previewRows($project);
         }
-        $scheduled = round(array_sum(array_column($rows, 'total')), 2);
+        // Scheduled is the payment plan (installment + its quotation-share HST).
+        // Extra material, labour, and other lines live on the invoice total,
+        // outstanding, and paid figures, and do not change this amount.
+        $project->loadMissing('installments');
+        $scheduled = 0.0;
+        foreach ($project->installments as $installment) {
+            if (! $installment->relationLoaded('project')) {
+                $installment->setRelation('project', $project);
+            }
+            $scheduled += $installment->effectiveTotal();
+        }
+        $scheduled = round($scheduled, 2);
         $draft = 0.0;
         $issued = 0.0;
         $paid = 0.0;

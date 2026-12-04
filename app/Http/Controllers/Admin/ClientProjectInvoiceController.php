@@ -187,6 +187,10 @@ class ClientProjectInvoiceController extends Controller
             'lockedTotalWithHst' => $this->totals->lockedTotalWithHst($client_project, $invoice),
             'lockedSubtotal' => $this->totals->lockedSubtotal($client_project, $invoice),
             'lockedHst' => $this->totals->lockedHst($client_project, $invoice),
+            'installmentLineDescription' => $invoice->isManual()
+                ? null
+                : $this->totals->installmentLineDescription($client_project, $invoice),
+            'expenseChoices' => $this->totals->expenseChoices($client_project, $invoice),
         ]);
     }
 
@@ -215,6 +219,9 @@ class ClientProjectInvoiceController extends Controller
             'items.*.amount' => ['nullable', 'numeric'],
             'items.*.line_kind' => ['nullable', Rule::in(['labour', 'materials', 'labour_credit', 'gas'])],
             'items.*.expense_id' => ['nullable', 'integer'],
+            'items.*.type' => ['nullable', Rule::in(ClientProjectInvoice::LINE_TYPES)],
+            'items.*.expense_ids' => ['nullable', 'array'],
+            'items.*.expense_ids.*' => ['integer'],
             'manual_description' => ['nullable', 'string', 'max:255'],
             'manual_total' => ['nullable', 'numeric', 'min:0'],
             'due_on' => ['nullable', 'date'],
@@ -233,7 +240,7 @@ class ClientProjectInvoiceController extends Controller
 
         $items = $isHourlyManual
             ? $this->totals->normaliseHourlyInvoiceItems($client_project, $data['items'] ?? [])
-            : $this->totals->normaliseItems($data['items'] ?? []);
+            : $this->totals->normaliseTypedInvoiceItems($client_project, $invoice, $data['items'] ?? []);
 
         // For manual invoices, the user sets the pre-HST total directly
         // via the manual_total field; we only persist it when present.
@@ -256,23 +263,44 @@ class ClientProjectInvoiceController extends Controller
             $invoice->total = round($labour + $invoice->hst + $materials, 2);
         } else {
             $invoice->items = $items;
-            $gross = round((float) array_sum(array_column($items, 'amount')), 2);
+            $hasMaterial = false;
+            foreach ($items as $row) {
+                if (($row['type'] ?? '') === ClientProjectInvoice::LINE_TYPE_MATERIAL) {
+                    $hasMaterial = true;
+                    break;
+                }
+            }
+            $preTaxGross = 0.0;
+            foreach ($items as $row) {
+                if (($row['type'] ?? '') !== ClientProjectInvoice::LINE_TYPE_MATERIAL) {
+                    $preTaxGross += (float) ($row['amount'] ?? 0);
+                }
+            }
+            $preTaxGross = round($preTaxGross, 2);
 
             if (! $invoice->isManual()) {
-                [$pctStored, $amtStored, $discountVal] = $this->totals->resolveInstallmentDiscountFromRequest($request, $gross);
+                [$pctStored, $amtStored, $discountVal] = $this->totals->resolveInstallmentDiscountFromRequest($request, $preTaxGross);
                 $invoice->discount_percent = $pctStored;
                 $invoice->discount_amount = $amtStored;
                 $comment = trim((string) ($data['discount_comment'] ?? ''));
                 $invoice->discount_comment = $comment !== '' ? Str::limit($comment, 120, '') : null;
-                $net = round(max(0.0, $gross - $discountVal), 2);
-                $invoice->subtotal = $net;
-                $invoice->hst = $this->totals->computeInvoiceHst($client_project, $invoice, $net);
-                $invoice->total = round($invoice->subtotal + $invoice->hst, 2);
+                $totals = $this->totals->installmentExtrasTotals($client_project, $invoice, $items, $discountVal);
+                $invoice->subtotal = $totals['subtotal'];
+                $invoice->hst = $totals['hst'];
+                $invoice->total = $totals['total'];
+            } elseif ($hasMaterial) {
+                $invoice->discount_percent = null;
+                $invoice->discount_amount = null;
+                $invoice->discount_comment = null;
+                $split = $this->totals->manualMaterialSplitTotals($invoice, $items);
+                $invoice->subtotal = $split['subtotal'];
+                $invoice->hst = $split['hst'];
+                $invoice->total = $split['total'];
             } else {
                 $invoice->discount_percent = null;
                 $invoice->discount_amount = null;
                 $invoice->discount_comment = null;
-                $invoice->subtotal = $gross;
+                $invoice->subtotal = $preTaxGross;
                 $invoice->hst = $this->totals->computeInvoiceHst($client_project, $invoice, $invoice->subtotal);
                 $invoice->total = round($invoice->subtotal + $invoice->hst, 2);
 
@@ -305,6 +333,8 @@ class ClientProjectInvoiceController extends Controller
 
             if ($isHourlyManual) {
                 $this->totals->syncHourlyExpenseLinks($client_project, $invoice, $items);
+            } else {
+                $this->totals->syncMaterialExpenseLinks($client_project, $invoice, $items);
             }
 
             if (array_key_exists('due_on', $data)) {

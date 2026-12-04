@@ -74,6 +74,25 @@ class ClientProjectInvoice extends Model
     /** Gas expense. Amount is stored tax-included; no extra HST. */
     public const LINE_KIND_GAS = 'gas';
 
+    /** Locked payment-plan line. Amount stays the installment; HST is the quotation share. */
+    public const LINE_TYPE_INSTALLMENT = 'installment';
+
+    /** Extra material. Amount is the tax-included receipt total; no further HST. */
+    public const LINE_TYPE_MATERIAL = 'material';
+
+    /** Extra labour. Pre-tax; HST is added at 13%. */
+    public const LINE_TYPE_LABOUR = 'labour';
+
+    /** Extra line that is not labour or material. Pre-tax; HST is added at 13%. */
+    public const LINE_TYPE_OTHER = 'other';
+
+    public const LINE_TYPES = [
+        self::LINE_TYPE_INSTALLMENT,
+        self::LINE_TYPE_MATERIAL,
+        self::LINE_TYPE_LABOUR,
+        self::LINE_TYPE_OTHER,
+    ];
+
     protected $fillable = [
         'client_project_id',
         'installment_number',
@@ -449,13 +468,17 @@ class ClientProjectInvoice extends Model
 
     // --- Item helpers -----------------------------------------------------
 
-    /** Sanitised line items: drops blank rows; preserves `line_kind` and `expense_id` for hourly. */
+    /** Sanitised line items: drops blank rows; preserves `line_kind`, `type`, and expense links. */
     public function cleanItems(): array
     {
         $items = is_array($this->items) ? $this->items : [];
 
         $clean = [];
+        $index = 0;
         foreach ($items as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
             $description = trim((string) ($row['description'] ?? ''));
             $amount = (float) ($row['amount'] ?? 0);
             if ($description === '' && $amount == 0.0) {
@@ -473,18 +496,232 @@ class ClientProjectInvoice extends Model
                 $lineKind = self::LINE_KIND_LABOUR;
             }
 
+            $type = $this->resolvedLineType($row, $index);
+            if ($type === self::LINE_TYPE_MATERIAL) {
+                $lineKind = self::LINE_KIND_MATERIALS;
+            }
+
             $out = [
                 'description' => $description,
                 'amount' => round($amount, 2),
                 'line_kind' => $lineKind,
+                'type' => $type,
             ];
             if ($lineKind === self::LINE_KIND_MATERIALS && ! empty($row['expense_id'])) {
                 $out['expense_id'] = (int) $row['expense_id'];
             }
+            $expenseIds = self::expenseIdsFromRow($row);
+            if ($type === self::LINE_TYPE_MATERIAL && $expenseIds !== []) {
+                $out['expense_ids'] = $expenseIds;
+            }
             $clean[] = $out;
+            $index++;
         }
 
         return $clean;
+    }
+
+    /**
+     * Stored type, or a backwards-compatible default.
+     * The first line of an installment invoice is the auto payment-plan line.
+     * Every other untyped line is Other.
+     */
+    public function resolvedLineType(array $row, int $index): string
+    {
+        $type = strtolower(trim((string) ($row['type'] ?? '')));
+        if (in_array($type, self::LINE_TYPES, true)) {
+            return $type;
+        }
+
+        if (! $this->isManual() && $index === 0) {
+            return self::LINE_TYPE_INSTALLMENT;
+        }
+
+        return self::LINE_TYPE_OTHER;
+    }
+
+    public function lineTypeIsExplicit(array $row): bool
+    {
+        $type = strtolower(trim((string) ($row['type'] ?? '')));
+
+        return in_array($type, self::LINE_TYPES, true);
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @return list<int>
+     */
+    public static function expenseIdsFromRow(array $row): array
+    {
+        $raw = $row['expense_ids'] ?? [];
+        if (! is_array($raw)) {
+            $raw = $raw === null || $raw === '' ? [] : [$raw];
+        }
+        $ids = [];
+        foreach ($raw as $id) {
+            $id = (int) $id;
+            if ($id > 0) {
+                $ids[] = $id;
+            }
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    /** Tax-included material extras. Untyped legacy lines are not materials. */
+    public function materialIncludedTotal(): float
+    {
+        $sum = 0.0;
+        foreach ($this->cleanItems() as $row) {
+            if (($row['type'] ?? '') === self::LINE_TYPE_MATERIAL) {
+                $sum += (float) ($row['amount'] ?? 0);
+            }
+        }
+
+        return round($sum, 2);
+    }
+
+    /**
+     * Pre-tax amount a special-terms reduction applies to.
+     * Material lines are tax-included receipts and stay at face value.
+     */
+    public function discountablePreTaxGross(): float
+    {
+        $sum = 0.0;
+        foreach ($this->cleanItems() as $row) {
+            if (($row['type'] ?? '') === self::LINE_TYPE_MATERIAL) {
+                continue;
+            }
+            $sum += (float) ($row['amount'] ?? 0);
+        }
+
+        return round($sum, 2);
+    }
+
+    /**
+     * Installment pre-tax that should be written back to the payment plan.
+     * Legacy items with no stored type keep today's behaviour (the billed subtotal).
+     * Typed extras are left off the scheduled installment amount.
+     */
+    public function billedInstallmentPreTax(): float
+    {
+        $raw = is_array($this->items) ? $this->items : [];
+        $explicit = false;
+        foreach ($raw as $row) {
+            if (is_array($row) && $this->lineTypeIsExplicit($row)) {
+                $explicit = true;
+                break;
+            }
+        }
+        if (! $explicit) {
+            return round(max(0.0, (float) $this->subtotal), 2);
+        }
+
+        $installment = 0.0;
+        $taxableExtras = 0.0;
+        foreach ($this->cleanItems() as $row) {
+            $amount = (float) ($row['amount'] ?? 0);
+            $type = $row['type'] ?? self::LINE_TYPE_OTHER;
+            if ($type === self::LINE_TYPE_INSTALLMENT) {
+                $installment += $amount;
+            } elseif ($type === self::LINE_TYPE_MATERIAL) {
+                continue;
+            } else {
+                $taxableExtras += $amount;
+            }
+        }
+        $gross = round($installment + $taxableExtras, 2);
+        if ($gross <= 0.00001) {
+            return 0.0;
+        }
+        $net = round(max(0.0, $gross - $this->effectiveDiscountAmount()), 2);
+
+        return round(max(0.0, $installment * ($net / $gross)), 2);
+    }
+
+    /**
+     * Expense ids linked from material lines (installment extras or hourly snapshots).
+     *
+     * @return list<int>
+     */
+    public function linkedMaterialExpenseIds(): array
+    {
+        $ids = [];
+        foreach ($this->cleanItems() as $row) {
+            $type = $row['type'] ?? '';
+            $kind = $row['line_kind'] ?? '';
+            $isMaterial = $type === self::LINE_TYPE_MATERIAL || $kind === self::LINE_KIND_MATERIALS;
+            if (! $isMaterial) {
+                continue;
+            }
+            foreach ($row['expense_ids'] ?? [] as $id) {
+                $ids[] = (int) $id;
+            }
+            if (! empty($row['expense_id'])) {
+                $ids[] = (int) $row['expense_id'];
+            }
+        }
+
+        return array_values(array_unique(array_filter($ids)));
+    }
+
+    /** True when a saved line is an explicit extra (material, labour, or other). */
+    public function showsClientExtraBreakdown(): bool
+    {
+        $raw = is_array($this->items) ? $this->items : [];
+        foreach ($raw as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $type = strtolower(trim((string) ($row['type'] ?? '')));
+            if (in_array($type, [self::LINE_TYPE_MATERIAL, self::LINE_TYPE_LABOUR, self::LINE_TYPE_OTHER], true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Client PDF lines. A group heading is added only for an explicitly stored
+     * material or labour type, so older invoices stay a plain description list.
+     *
+     * @return list<array{heading: ?string, description: string, amount: float, hst_included: bool}>
+     */
+    public function clientPdfLines(): array
+    {
+        $items = is_array($this->items) ? $this->items : [];
+        $lines = [];
+        $index = 0;
+        foreach ($items as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $description = trim((string) ($row['description'] ?? ''));
+            $amount = (float) ($row['amount'] ?? 0);
+            if ($description === '' && $amount == 0.0) {
+                continue;
+            }
+            $explicit = $this->lineTypeIsExplicit($row);
+            $type = $this->resolvedLineType($row, $index);
+            $index++;
+            $heading = null;
+            $hstIncluded = false;
+            if ($explicit && $type === self::LINE_TYPE_MATERIAL) {
+                $heading = 'Extra materials';
+                $hstIncluded = true;
+            } elseif ($explicit && $type === self::LINE_TYPE_LABOUR) {
+                $heading = 'Extra labour';
+            }
+            $lines[] = [
+                'heading' => $heading,
+                'description' => $description,
+                'amount' => round($amount, 2),
+                'hst_included' => $hstIncluded,
+            ];
+        }
+
+        return $lines;
     }
 
     public function hasContent(): bool
@@ -549,7 +786,7 @@ class ClientProjectInvoice extends Model
             return 0.0;
         }
 
-        $gross = $this->grossLineSubtotal();
+        $gross = $this->discountablePreTaxGross();
         $pct = (float) ($this->discount_percent ?? 0);
 
         if ($pct > 0.00001) {
@@ -562,13 +799,14 @@ class ClientProjectInvoice extends Model
     }
 
     /**
-     * PDF label for the discount row: default "Discount", or the saved comment verbatim.
+     * Client PDF label for the pre-tax reduction. A saved note is shown as written.
+     * The fallback is "Special terms" so the client document does not say Discount.
      */
     public function discountPdfLabel(): string
     {
         $c = trim((string) ($this->discount_comment ?? ''));
 
-        return $c !== '' ? $c : 'Discount';
+        return $c !== '' ? $c : 'Special terms';
     }
 
     /**
@@ -579,7 +817,32 @@ class ClientProjectInvoice extends Model
      */
     public function hstPdfRowLabel(): string
     {
-        return $this->isManual() ? 'HST (13%)' : 'HST (from accepted quotation)';
+        if ($this->isManual()) {
+            return 'HST (13%)';
+        }
+
+        if ($this->hasExplicitTaxableExtras()) {
+            return 'HST';
+        }
+
+        return 'HST (from accepted quotation)';
+    }
+
+    /** Labour or other extras stored with an explicit type. Their HST is 13%, separate from materials. */
+    public function hasExplicitTaxableExtras(): bool
+    {
+        $raw = is_array($this->items) ? $this->items : [];
+        foreach ($raw as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $type = strtolower(trim((string) ($row['type'] ?? '')));
+            if (in_array($type, [self::LINE_TYPE_LABOUR, self::LINE_TYPE_OTHER], true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

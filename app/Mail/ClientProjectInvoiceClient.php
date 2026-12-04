@@ -101,13 +101,24 @@ class ClientProjectInvoiceClient extends Mailable
      */
     private function expenseReceiptAttachments(): array
     {
-        $this->project->loadMissing('expenses');
+        $linkedIds = $this->invoice->linkedMaterialExpenseIds();
+        if ($linkedIds !== []) {
+            $expenses = ClientProjectExpense::query()
+                ->where('client_project_id', $this->project->id)
+                ->whereIn('id', $linkedIds)
+                ->orderBy('occurred_on')
+                ->orderBy('id')
+                ->get();
+        } else {
+            $this->project->loadMissing('expenses');
+            $expenses = $this->project->expenses;
+        }
 
         $used = strlen($this->pdfBytes);
         $attached = [];
         $omittedForSize = false;
 
-        foreach ($this->project->expenses as $expense) {
+        foreach ($expenses as $expense) {
             if (! $expense instanceof ClientProjectExpense || ! filled($expense->receipt_path)) {
                 continue;
             }

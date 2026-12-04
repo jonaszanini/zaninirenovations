@@ -15,12 +15,25 @@
             'amount' => $i['amount'],
             'line_kind' => $i['line_kind'] ?? 'labour',
             'expense_id' => $i['expense_id'] ?? null,
+            'type' => $i['type'] ?? \App\Models\ClientProjectInvoice::LINE_TYPE_OTHER,
+            'expense_ids' => $i['expense_ids'] ?? [],
         ],
         $invoice->cleanItems()
     );
     if (empty($existing)) {
-        $existing = [['description' => '', 'amount' => '', 'line_kind' => 'labour', 'expense_id' => null]];
+        $existing = [[
+            'description' => '',
+            'amount' => '',
+            'line_kind' => 'labour',
+            'expense_id' => null,
+            'type' => $invoice->isManual()
+                ? \App\Models\ClientProjectInvoice::LINE_TYPE_OTHER
+                : \App\Models\ClientProjectInvoice::LINE_TYPE_INSTALLMENT,
+            'expense_ids' => [],
+        ]];
     }
+    $expenseChoices = $expenseChoices ?? [];
+    $installmentLineDescription = $installmentLineDescription ?? null;
 
     $isManual = $invoice->isManual();
     $isHourlyManual = $project->isHourly() && $isManual;
@@ -100,8 +113,8 @@
         @elseif ($isManual)
           Manual invoice, no installment link. Enter the pre-HST total and optionally itemise the work below.
         @else
-          <strong>{{ $invoice->installmentTitle() }}</strong>.
-          Amounts below follow the Financials installment as a reference; you may apply a pre-tax discount before HST.
+          <strong>{{ $invoice->installmentTitle() }}</strong>
+          <x-admin.info-tip label="Installment invoice lines">The installment line stays at the payment-plan amount. Its HST is the quotation share. Material lines are extra receipts and already include HST, so they are added at face value. Labour and other lines are extra pre-tax amounts, and HST is added on those. Special terms apply to the pre-tax amount only.</x-admin.info-tip>
         @endif
       </p>
     </div>
@@ -206,7 +219,10 @@
         @endphp
         <div class="cp-invoice-locked-total">
           <div>
-            <span class="admin-form-help">Locked total (from Financials, reference):</span>
+            <span class="admin-label-with-tip">
+              <span class="admin-form-help">Locked total (from Financials)</span>
+              <x-admin.info-tip label="Locked total">Reference only. Extra lines do not change this payment-plan amount.</x-admin.info-tip>
+            </span>
           </div>
           <div class="cp-invoice-locked-total-value">
             <div class="cp-invoice-locked-total-subtotal">
@@ -233,10 +249,8 @@
           <thead>
             <tr>
               <th class="col-description">Description</th>
-              @if ($isHourlyManual)
-                <th class="col-line-kind">Type</th>
-              @endif
-              <th class="col-amount">Amount ($)</th>
+              <th class="col-line-kind">Type</th>
+              <th class="col-amount">Amount (CA$)</th>
               <th class="col-actions"><span class="visually-hidden">Actions</span></th>
             </tr>
           </thead>
@@ -244,36 +258,55 @@
             @foreach ($existing as $i => $row)
               @php
                 $lk = strtolower((string) ($row['line_kind'] ?? 'labour'));
-                if ($lk === 'materials') {
-                    $lk = 'materials';
-                } elseif ($lk === 'labour_credit') {
-                    $lk = 'labour_credit';
-                } elseif ($lk === 'gas') {
-                    $lk = 'gas';
-                } else {
+                if (! in_array($lk, ['materials', 'labour_credit', 'gas'], true)) {
                     $lk = 'labour';
                 }
                 $expenseId = $row['expense_id'] ?? null;
-                $allowNegativeAmount = ! $isHourlyManual || in_array($lk, ['labour', 'labour_credit'], true);
+                $lineType = strtolower((string) ($row['type'] ?? ($isManual ? 'other' : ($i === 0 ? 'installment' : 'other'))));
+                if ($isManual && $lineType === 'installment') {
+                    $lineType = 'other';
+                }
+                $linkedExpenseIds = array_values(array_filter(array_map('intval', (array) ($row['expense_ids'] ?? []))));
+                $isInstallmentLine = ! $isHourlyManual && ! $isManual && $lineType === 'installment';
+                $rowDescription = $isInstallmentLine && $installmentLineDescription
+                    ? $installmentLineDescription
+                    : ($row['description'] ?? '');
+                $rowAmount = $isInstallmentLine
+                    ? $lockedSubtotal
+                    : ($row['amount'] ?? '');
+                $amountLocked = $isInstallmentLine || ($lineType === 'material' && $linkedExpenseIds !== []);
+                $allowNegativeAmount = $isHourlyManual
+                    ? in_array($lk, ['labour', 'labour_credit'], true)
+                    : (! $amountLocked && $lineType !== 'material');
               @endphp
-              <tr class="cp-quotation-row">
+              <tr class="cp-quotation-row" data-line-type="{{ $isHourlyManual ? $lk : $lineType }}">
                 <td class="col-description">
                   @if ($isManual)
                     <input type="text"
                            name="items[{{ $i }}][description]"
                            class="admin-input cp-quotation-row-desc"
                            maxlength="2000"
-                           value="{{ $row['description'] }}"
-                           placeholder="Describe this line item">
+                           value="{{ $rowDescription }}"
+                           placeholder="Describe this line item"
+                           @if($isInstallmentLine) readonly @endif>
                   @else
                     <textarea name="items[{{ $i }}][description]"
                               class="admin-input cp-quotation-row-desc"
                               rows="2"
-                              placeholder="Describe this line item">{{ $row['description'] }}</textarea>
+                              placeholder="Describe this line item"
+                              @if($isInstallmentLine) readonly @endif>{{ $rowDescription }}</textarea>
                   @endif
+                  @unless ($isHourlyManual)
+                    @include('admin.client_projects.invoice._expense_picker', [
+                      'index' => $i,
+                      'lineType' => $lineType,
+                      'linkedExpenseIds' => $linkedExpenseIds,
+                      'expenseChoices' => $expenseChoices,
+                    ])
+                  @endunless
                 </td>
-                @if ($isHourlyManual)
-                  <td class="col-line-kind">
+                <td class="col-line-kind">
+                  @if ($isHourlyManual)
                     @if (!empty($expenseId))
                       <span class="cp-badge cp-badge--materials">Materials (expense)</span>
                       <input type="hidden" name="items[{{ $i }}][line_kind]" value="materials">
@@ -286,23 +319,38 @@
                         <option value="gas" @selected($lk === 'gas')>Gas</option>
                       </select>
                     @endif
-                  </td>
-                @endif
+                  @elseif ($isInstallmentLine)
+                    <input type="hidden" name="items[{{ $i }}][type]" value="installment">
+                    <select class="admin-input cp-invoice-line-type" aria-label="Line type" disabled>
+                      <option value="installment" selected>Installment</option>
+                    </select>
+                  @else
+                    <select name="items[{{ $i }}][type]" class="admin-input cp-invoice-line-type" aria-label="Line type">
+                      <option value="material" @selected($lineType === 'material')>Material</option>
+                      <option value="labour" @selected($lineType === 'labour')>Labour</option>
+                      <option value="other" @selected($lineType === 'other')>Other</option>
+                    </select>
+                  @endif
+                </td>
                 <td class="col-amount">
                   <input type="text"
                          inputmode="decimal"
                          autocomplete="off"
                          name="items[{{ $i }}][amount]"
-                         value="{{ $row['amount'] !== '' ? number_format((float) $row['amount'], 2, '.', '') : '' }}"
+                         value="{{ $rowAmount !== '' && $rowAmount !== null ? number_format((float) $rowAmount, 2, '.', '') : '' }}"
                          class="admin-input cp-money-input cp-quotation-row-amount"
-                         placeholder="0.00" data-cp-money-entry="direct"{{ $allowNegativeAmount ? ' data-cp-money-allow-negative' : '' }}>
+                         placeholder="0.00" data-cp-money-entry="direct"
+                         @if($amountLocked) readonly @endif
+                         {{ $allowNegativeAmount ? ' data-cp-money-allow-negative' : '' }}>
                 </td>
                 <td class="col-actions">
-                  <button type="button"
-                          class="admin-btn admin-btn--ghost admin-btn--sm cp-quotation-remove-row"
-                          aria-label="Remove row">
-                    <i class="fa fa-trash"></i>
-                  </button>
+                  @unless ($isInstallmentLine)
+                    <button type="button"
+                            class="admin-btn admin-btn--ghost admin-btn--sm cp-quotation-remove-row"
+                            aria-label="Remove row">
+                      <i class="fa fa-trash"></i>
+                    </button>
+                  @endunless
                 </td>
               </tr>
             @endforeach
@@ -360,7 +408,10 @@
                 <span id="cp-invoice-line-subtotal">CA$0.00</span>
               </div>
               <div class="cp-quotation-totals-row cp-invoice-discount-field-row">
-                <span><label for="cp-invoice-discount-pct">Discount (%)</label></span>
+                <span>
+                  <label for="cp-invoice-discount-pct">Discount (%)</label>
+                  <x-admin.info-tip label="Discount">Pre-tax only. The client PDF and email call this special terms. Material lines are HST-included and are not reduced.</x-admin.info-tip>
+                </span>
                 <span class="cp-discount-field-value">
                   <input type="text"
                          inputmode="decimal"
@@ -421,18 +472,19 @@
               </label>
               <span id="cp-invoice-hst">CA$0.00</span>
             </div>
+            @unless ($isHourlyManual)
+              <div class="cp-quotation-totals-row is-hidden" id="cp-invoice-materials-included-row">
+                <span>
+                  Extra materials (HST included)
+                  <x-admin.info-tip label="Extra materials">Receipt amounts already include HST. They are added at face value and are not taxed again.</x-admin.info-tip>
+                </span>
+                <span id="cp-invoice-materials-included">CA$0.00</span>
+              </div>
+            @endunless
             <div class="cp-quotation-totals-row cp-quotation-totals-grand">
               <span id="cp-invoice-grand-label">Total with HST</span>
               <span id="cp-invoice-grand">CA$0.00</span>
             </div>
-            @unless ($isManual)
-              <div class="cp-quotation-totals-row cp-invoice-plan-diff is-hidden" id="cp-invoice-plan-diff">
-                <span>
-                  <i class="fa fa-info-circle"></i>
-                  Net subtotal differs from the Financials installment ({{ \App\Models\ClientProject::formatMoney($lockedSubtotal) }}) by <span id="cp-invoice-diff">CA$0.00</span>.
-                </span>
-              </div>
-            @endunless
           </div>
         @endif
       </div>
@@ -495,7 +547,7 @@
     </template>
   @else
     <template id="cp-invoice-row-template">
-      <tr class="cp-quotation-row">
+      <tr class="cp-quotation-row" data-line-type="other">
         <td class="col-description">
           @if ($isManual)
             <input type="text"
@@ -509,6 +561,19 @@
                       rows="2"
                       placeholder="Describe this line item"></textarea>
           @endif
+          @include('admin.client_projects.invoice._expense_picker', [
+            'index' => '__INDEX__',
+            'lineType' => 'other',
+            'linkedExpenseIds' => [],
+            'expenseChoices' => $expenseChoices,
+          ])
+        </td>
+        <td class="col-line-kind">
+          <select name="items[__INDEX__][type]" class="admin-input cp-invoice-line-type" aria-label="Line type">
+            <option value="material">Material</option>
+            <option value="labour">Labour</option>
+            <option value="other" selected>Other</option>
+          </select>
         </td>
         <td class="col-amount">
           <input type="text"
@@ -554,8 +619,8 @@
       var hstRowEl = document.querySelector('.cp-invoice-hst-row');
       var grandEl = document.getElementById('cp-invoice-grand');
       var grandLabelEl = document.getElementById('cp-invoice-grand-label');
-      var planDiffEl = document.getElementById('cp-invoice-plan-diff');
-      var diffEl = document.getElementById('cp-invoice-diff');
+      var materialsIncludedEl = document.getElementById('cp-invoice-materials-included');
+      var materialsIncludedRow = document.getElementById('cp-invoice-materials-included-row');
       // Inline "include HST" checkbox: checked = HST applies, unchecked = exempt.
       var includeHstCb = document.getElementById('cp-invoice-include-hst');
       var hstExemptHidden = document.getElementById('cp-invoice-hst-exempt-hidden');
@@ -615,7 +680,10 @@
       function syncRowMoneySign(tr) {
         var input = tr && tr.querySelector ? tr.querySelector('.cp-quotation-row-amount') : null;
         if (!input) return;
-        if (!HOURLY_MANUAL || lineKindAllowsNegative(rowLineKind(tr))) {
+        var allowNegative = HOURLY_MANUAL
+          ? lineKindAllowsNegative(rowLineKind(tr))
+          : (rowLineType(tr) !== 'material' && rowLineType(tr) !== 'installment');
+        if (allowNegative) {
           input.setAttribute('data-cp-money-allow-negative', '');
         } else {
           input.removeAttribute('data-cp-money-allow-negative');
@@ -652,6 +720,83 @@
         return sel ? sel.value : 'labour';
       }
 
+      function rowLineType(tr) {
+        var hidden = tr.querySelector('input[type="hidden"][name*="[type]"]');
+        if (hidden) return hidden.value || 'other';
+        var sel = tr.querySelector('select.cp-invoice-line-type');
+        return sel ? sel.value : 'other';
+      }
+
+      function setAmountLocked(tr, locked) {
+        var input = tr.querySelector('.cp-quotation-row-amount');
+        if (!input) return;
+        if (locked) {
+          input.setAttribute('readonly', 'readonly');
+          input.removeAttribute('data-cp-money-allow-negative');
+        } else {
+          input.removeAttribute('readonly');
+          if (rowLineType(tr) === 'material' || rowLineType(tr) === 'installment') {
+            input.removeAttribute('data-cp-money-allow-negative');
+          } else {
+            input.setAttribute('data-cp-money-allow-negative', '');
+          }
+        }
+      }
+
+      function expenseAutoDescription(tr) {
+        var parts = [];
+        tr.querySelectorAll('.cp-invoice-expense-check:checked').forEach(function (box) {
+          var name = box.getAttribute('data-expense-desc') || 'Expense';
+          var date = box.getAttribute('data-expense-date') || '';
+          parts.push(date ? (name + ' ' + date) : name);
+        });
+        return parts.length ? ('Materials: ' + parts.join(', ')) : '';
+      }
+
+      function applyExpenseSelection(tr) {
+        var picker = tr.querySelector('.cp-invoice-expense-picker');
+        var amount = tr.querySelector('.cp-quotation-row-amount');
+        var desc = tr.querySelector('.cp-quotation-row-desc');
+        if (!picker || !amount) return;
+        var checked = picker.querySelectorAll('.cp-invoice-expense-check:checked');
+        if (!checked.length) {
+          setAmountLocked(tr, false);
+          return;
+        }
+        var sum = 0;
+        checked.forEach(function (box) {
+          sum += parseFloat(box.getAttribute('data-expense-amount') || '0') || 0;
+        });
+        sum = roundCad(sum);
+        amount.value = sum.toFixed(2);
+        setAmountLocked(tr, true);
+        if (desc) {
+          var auto = expenseAutoDescription(tr);
+          var previous = desc.getAttribute('data-auto-desc') || '';
+          if (!desc.value || desc.value === previous) {
+            desc.value = auto;
+          }
+          desc.setAttribute('data-auto-desc', auto);
+        }
+      }
+
+      function syncExpensePicker(tr) {
+        var picker = tr.querySelector('.cp-invoice-expense-picker');
+        if (!picker) return;
+        var type = rowLineType(tr);
+        var show = type === 'material';
+        picker.classList.toggle('is-hidden', !show);
+        tr.setAttribute('data-line-type', type);
+        if (!show) {
+          picker.querySelectorAll('.cp-invoice-expense-check').forEach(function (box) {
+            box.checked = false;
+          });
+          setAmountLocked(tr, type === 'installment');
+        } else {
+          applyExpenseSelection(tr);
+        }
+      }
+
       function recalc() {
         var exempt = isExempt();
         // Visual cue: grey out the HST row when excluded, swap the grand
@@ -683,66 +828,71 @@
           return;
         }
 
-        var inputs = tbody.querySelectorAll('.cp-quotation-row-amount');
-        var gross = 0;
-        inputs.forEach(function (input) {
-          gross += parseAmount(input);
-        });
-        gross = roundCad(gross);
-
         if (INSTALLMENT_EDITOR) {
+          var installment = LOCKED_SUBTOTAL || 0;
+          var taxableExtras = 0;
+          var materials = 0;
+          tbody.querySelectorAll('tr.cp-quotation-row').forEach(function (tr) {
+            var amt = parseAmount(tr.querySelector('.cp-quotation-row-amount'));
+            var type = rowLineType(tr);
+            if (type === 'material') {
+              materials += amt;
+            } else if (type !== 'installment') {
+              taxableExtras += amt;
+            }
+          });
+          taxableExtras = roundCad(taxableExtras);
+          materials = roundCad(materials);
+          var preTax = roundCad(installment + taxableExtras);
           var pctInput = document.getElementById('cp-invoice-discount-pct');
           var amtInput = document.getElementById('cp-invoice-discount-amt');
           var pct = pctInput ? parsePlainDecimal(pctInput) : 0;
           var amtRaw = amtInput ? parseAmount(amtInput) : 0;
           var discount = 0;
           if (pct> 0.00001) {
-            discount = roundCad(Math.min(gross * pct / 100, gross));
+            discount = roundCad(Math.min(preTax * pct / 100, preTax));
           } else if (amtRaw> 0.00001) {
-            discount = roundCad(Math.min(amtRaw, gross));
+            discount = roundCad(Math.min(amtRaw, preTax));
           }
-          var net = roundCad(Math.max(0, gross - discount));
-
-          var hstInst;
-          if (exempt) {
-            hstInst = 0;
-          } else if (LOCKED_SUBTOTAL !== null && LOCKED_HST !== null && LOCKED_SUBTOTAL> 0.00001) {
-            hstInst = roundCad(LOCKED_HST * (net / LOCKED_SUBTOTAL));
-          } else if (LOCKED_HST !== null) {
-            hstInst = LOCKED_HST;
-          } else {
-            hstInst = roundCad(net * HST_RATE);
+          var net = roundCad(Math.max(0, preTax - discount));
+          var installmentNet = preTax > 0.00001 ? roundCad(installment * (net / preTax)) : 0;
+          var extrasNet = roundCad(net - installmentNet);
+          var hstInst = 0;
+          if (!exempt) {
+            var share = (LOCKED_SUBTOTAL && LOCKED_HST !== null && LOCKED_SUBTOTAL > 0.00001)
+              ? roundCad(LOCKED_HST * (installmentNet / LOCKED_SUBTOTAL))
+              : roundCad(installmentNet * HST_RATE);
+            hstInst = roundCad(share + roundCad(extrasNet * HST_RATE));
           }
-
-          if (lineSubtotalEl) lineSubtotalEl.textContent = formatMoney(gross);
+          if (lineSubtotalEl) lineSubtotalEl.textContent = formatMoney(preTax);
           if (netSubtotalEl) netSubtotalEl.textContent = formatMoney(net);
           if (hstEl) hstEl.textContent = formatMoney(hstInst);
-          if (grandEl) grandEl.textContent = formatMoney(roundCad(net + hstInst));
-
-          if (LOCKED_SUBTOTAL !== null && planDiffEl && diffEl) {
-            var diff = roundCad(net - LOCKED_SUBTOTAL);
-            if (Math.abs(diff)> 0.01) {
-              planDiffEl.classList.remove('is-hidden');
-              diffEl.textContent = (diff> 0 ? '+' : '') + formatMoney(diff);
-            } else {
-              planDiffEl.classList.add('is-hidden');
-            }
+          if (materialsIncludedEl) materialsIncludedEl.textContent = formatMoney(materials);
+          if (materialsIncludedRow) materialsIncludedRow.classList.toggle('is-hidden', Math.abs(materials) < 0.005);
+          if (hstLabelEl && !exempt) {
+            hstLabelEl.textContent = Math.abs(taxableExtras) > 0.005
+              ? 'HST (quotation share + extras)'
+              : 'HST (from quotation share)';
           }
+          if (grandEl) grandEl.textContent = formatMoney(roundCad(net + hstInst + materials));
           return;
         }
 
-        var hst;
-        if (exempt) {
-          hst = 0;
-        } else if (LOCKED_HST !== null) {
-          hst = LOCKED_HST;
-        } else {
-          hst = roundCad(gross * HST_RATE);
-        }
-
-        if (subtotalEl) subtotalEl.textContent = formatMoney(gross);
+        var preTaxManual = 0;
+        var materialsManual = 0;
+        tbody.querySelectorAll('tr.cp-quotation-row').forEach(function (tr) {
+          var amt = parseAmount(tr.querySelector('.cp-quotation-row-amount'));
+          if (rowLineType(tr) === 'material') materialsManual += amt;
+          else preTaxManual += amt;
+        });
+        preTaxManual = roundCad(preTaxManual);
+        materialsManual = roundCad(materialsManual);
+        var hst = exempt ? 0 : roundCad(preTaxManual * HST_RATE);
+        if (subtotalEl) subtotalEl.textContent = formatMoney(preTaxManual);
         if (hstEl) hstEl.textContent = formatMoney(hst);
-        if (grandEl) grandEl.textContent = formatMoney(roundCad(gross + hst));
+        if (materialsIncludedEl) materialsIncludedEl.textContent = formatMoney(materialsManual);
+        if (materialsIncludedRow) materialsIncludedRow.classList.toggle('is-hidden', Math.abs(materialsManual) < 0.005);
+        if (grandEl) grandEl.textContent = formatMoney(roundCad(preTaxManual + hst + materialsManual));
       }
 
       function reindex() {
@@ -769,6 +919,7 @@
           sel.value = lineKindPreset;
         }
         syncRowMoneySign(newRow);
+        syncExpensePicker(newRow);
         var desc = newRow.querySelector('.cp-quotation-row-desc');
         if (desc) {
           if (lineKindPreset === 'labour_credit') {
@@ -812,10 +963,40 @@
       });
 
       tbody.addEventListener('change', function (e) {
+        var tr = e.target.closest('tr');
         if (e.target.classList.contains('cp-invoice-line-kind')) {
-          syncRowMoneySign(e.target.closest('tr'));
+          syncRowMoneySign(tr);
           recalc();
         }
+        if (e.target.classList.contains('cp-invoice-line-type')) {
+          syncExpensePicker(tr);
+          recalc();
+        }
+        if (e.target.classList.contains('cp-invoice-expense-check')) {
+          if (e.target.checked) {
+            var expenseId = e.target.value;
+            var already = false;
+            tbody.querySelectorAll('.cp-invoice-expense-check:checked').forEach(function (box) {
+              if (box !== e.target && box.value === expenseId) already = true;
+            });
+            if (already) e.target.checked = false;
+          }
+          applyExpenseSelection(tr);
+          recalc();
+        }
+      });
+
+      tbody.addEventListener('click', function (e) {
+        var unlink = e.target.closest('.cp-invoice-unlink-expenses');
+        if (!unlink) return;
+        var tr = unlink.closest('tr');
+        tr.querySelectorAll('.cp-invoice-expense-check').forEach(function (box) {
+          box.checked = false;
+        });
+        var desc = tr.querySelector('.cp-quotation-row-desc');
+        if (desc) desc.removeAttribute('data-auto-desc');
+        setAmountLocked(tr, false);
+        recalc();
       });
 
       var discountPctEl = document.getElementById('cp-invoice-discount-pct');
@@ -843,7 +1024,10 @@
         });
       });
 
-      tbody.querySelectorAll('tr.cp-quotation-row').forEach(syncRowMoneySign);
+      tbody.querySelectorAll('tr.cp-quotation-row').forEach(function (tr) {
+        syncRowMoneySign(tr);
+        if (!HOURLY_MANUAL) syncExpensePicker(tr);
+      });
       recalc();
 
       document.addEventListener('DOMContentLoaded', function () {

@@ -42,7 +42,7 @@ class SyncPaidInstallmentAmountsFromInvoices extends Command
                         continue;
                     }
 
-                    $newAmount = round(max(0.0, (float) $invoice->subtotal), 2);
+                    $newAmount = $invoice->billedInstallmentPreTax();
                     if (abs((float) $installment->amount - $newAmount) < 0.005) {
                         continue;
                     }

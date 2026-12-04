@@ -13,6 +13,7 @@ use App\Models\ClientProjectReturn;
 use App\Models\ClientProjectTimeEntry;
 use App\Services\ClientCommunicationLogger;
 use App\Services\ClientProjectStatusService;
+use App\Services\Invoice\InvoiceTotalsCalculator;
 use App\Services\Invoice\MarkInvoicePaidService;
 use App\Services\ProjectPhotoWebpStorage;
 use App\Services\RecalculateRemainingInstallmentsService;
@@ -200,19 +201,12 @@ class ClientProjectFinanceController extends Controller
 
             $description = ClientProjectInvoice::installmentDescriptionFor($plan, $n)
                 ?: (string) $inst->label;
-            $subtotal = round((float) $inst->amount, 2);
-            $hst = $invoice->isHstExempt()
-                ? 0.0
-                : round((float) $inst->effectiveHst(), 2);
-
-            $invoice->installment_description = $description;
-            $invoice->items = [[
-                'description' => $description !== '' ? $description : 'Installment '.$n,
-                'amount' => $subtotal,
-            ]];
-            $invoice->subtotal = $subtotal;
-            $invoice->hst = $hst;
-            $invoice->total = round($subtotal + $hst, 2);
+            app(InvoiceTotalsCalculator::class)->resyncInstallmentInvoiceFromPlan(
+                $project,
+                $invoice,
+                $inst,
+                $description !== '' ? $description : 'Installment '.$n
+            );
 
             if (filled($invoice->invoice_pdf_path)) {
                 Storage::disk('local')->delete($invoice->invoice_pdf_path);

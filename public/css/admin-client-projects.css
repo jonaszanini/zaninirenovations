@@ -5592,7 +5592,7 @@ a:hover .cp-expense-receipt-pdf {
   }
 
   #cp-invoice-items td.col-amount::before {
-    content: "Amount ($)";
+    content: "Amount (CA$)";
   }
 
   #cp-invoice-items td.col-amount {
@@ -5603,7 +5603,8 @@ a:hover .cp-expense-receipt-pdf {
     text-align: left;
   }
 
-  #cp-invoice-items .cp-invoice-line-kind {
+  #cp-invoice-items .cp-invoice-line-kind,
+  #cp-invoice-items .cp-invoice-line-type {
     width: 100%;
   }
 
@@ -5615,6 +5616,72 @@ a:hover .cp-expense-receipt-pdf {
     padding-top: 10px;
     border-top: 1px dashed #f1f5f9;
   }
+}
+
+.cp-invoice-expense-picker {
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+  background: var(--admin-surface);
+  color: var(--admin-text);
+  max-height: 280px;
+  overflow: auto;
+}
+
+.cp-invoice-expense-picker__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--admin-heading);
+}
+
+.cp-invoice-expense-picker__head .cp-invoice-unlink-expenses {
+  margin-left: auto;
+}
+
+.cp-invoice-expense-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 4px 2px;
+  cursor: pointer;
+}
+
+.cp-invoice-expense-option.is-blocked {
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+
+.cp-invoice-expense-option input {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+}
+
+.cp-invoice-expense-option__body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cp-invoice-expense-option__title {
+  font-weight: 600;
+  color: var(--admin-text);
+}
+
+.cp-invoice-expense-option__meta,
+.cp-invoice-expense-empty {
+  font-size: 12px;
+  color: var(--admin-muted);
+}
+
+.cp-invoice-line-type {
+  width: 100%;
 }
 
 /* Full-width “insert line here” control — sits after the last row, before totals */

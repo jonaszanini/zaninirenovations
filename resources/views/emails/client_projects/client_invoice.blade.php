@@ -22,6 +22,25 @@
   <p>The rest are available on request.</p>
   @endif
 
+  @if ($invoice->showsClientExtraBreakdown())
+    @php
+      $emailMaterials = $invoice->materialIncludedTotal();
+      $emailDiscount = $invoice->effectiveDiscountAmount();
+    @endphp
+    <p style="margin:16px 0 8px;">
+      Pre-tax subtotal: {{ \App\Models\ClientProject::formatMoney((float) $invoice->subtotal + $emailDiscount) }}
+      @if ($emailDiscount > 0.0001)
+        <br>Special terms: −{{ \App\Models\ClientProject::formatMoney($emailDiscount) }}
+      @endif
+      @unless ($invoice->isHstExempt())
+        <br>HST: {{ \App\Models\ClientProject::formatMoney($invoice->hst) }}
+      @endunless
+      @if ($emailMaterials > 0.0001)
+        <br>Extra materials (HST included): {{ \App\Models\ClientProject::formatMoney($emailMaterials) }}
+      @endif
+    </p>
+  @endif
+
   <table role="presentation" style="margin: 16px 0; border-collapse: collapse;">
     <tr>
       <td style="padding: 6px 12px; background: #f4fafe; border: 1px solid #024768; font-size: 15px;">

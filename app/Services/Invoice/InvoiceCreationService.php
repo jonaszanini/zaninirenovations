@@ -50,9 +50,12 @@ class InvoiceCreationService
 
             if ($installment) {
                 $subtotal = round((float) $installment->amount, 2);
+                $bare = $description ?: 'Installment '.$installmentNumber;
+                $pct = $this->totals->installmentPercentWhole($installment, $project);
                 $items = [[
-                    'description' => $description ?: 'Installment '.$installmentNumber,
+                    'description' => $pct === null ? $bare : $pct.'%, '.$bare,
                     'amount' => $subtotal,
+                    'type' => ClientProjectInvoice::LINE_TYPE_INSTALLMENT,
                 ]];
                 // HST for installment-linked invoices comes from the
                 // quotation's actual HST share, NOT a flat 13% — see
