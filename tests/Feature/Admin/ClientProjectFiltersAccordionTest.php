@@ -51,7 +51,7 @@ class ClientProjectFiltersAccordionTest extends IntegrationTestCase
         $response->assertSee('Quote Pending');
         $response->assertSee('By default Completed, Cancelled, and Rejected are hidden');
         $this->assertMatchesRegularExpression('/<option value=""[^>]*selected[^>]*>\s*Open statuses\s*<\/option>/', $html);
-        $this->assertStringContainsString('<option value="all">All statuses</option>', $html);
+        $this->assertMatchesRegularExpression('/<option value="all"(?![^>]*selected)[^>]*>\s*All statuses\s*<\/option>/i', $html);
     }
 
     public function test_search_defaults_to_open_statuses_and_excludes_closed_projects_until_all_selected(): void
