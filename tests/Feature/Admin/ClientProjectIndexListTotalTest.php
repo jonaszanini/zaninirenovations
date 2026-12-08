@@ -68,6 +68,95 @@ class ClientProjectIndexListTotalTest extends IntegrationTestCase
         $this->assertNotSame($empty->id, $pending->id);
     }
 
+    public function test_search_excludes_closed_statuses_by_default_and_includes_them_with_all_statuses(): void
+    {
+        $this->actingAsAdmin();
+
+        ClientProject::factory()->create([
+            'name' => 'CCC491 Visit Required',
+            'client_name' => 'CCC491',
+            'status' => ClientProject::STATUS_VISIT_REQUIRED,
+        ]);
+        ClientProject::factory()->create([
+            'name' => 'CCC491 Proposal Accepted',
+            'client_name' => 'CCC491',
+            'status' => ClientProject::STATUS_PROPOSAL_ACCEPTED,
+        ]);
+        ClientProject::factory()->create([
+            'name' => 'CCC491 In Progress',
+            'client_name' => 'CCC491',
+            'status' => ClientProject::STATUS_IN_PROGRESS,
+        ]);
+        ClientProject::factory()->create([
+            'name' => 'CCC491 Awaiting Final Payment',
+            'client_name' => 'CCC491',
+            'status' => ClientProject::STATUS_AWAITING_FINAL_PAYMENT,
+        ]);
+        ClientProject::factory()->create([
+            'name' => 'CCC491 Completed Job',
+            'client_name' => 'CCC491',
+            'status' => ClientProject::STATUS_COMPLETED,
+        ]);
+        ClientProject::factory()->create([
+            'name' => 'CCC491 Cancelled Job',
+            'client_name' => 'CCC491',
+            'status' => ClientProject::STATUS_CANCELLED,
+        ]);
+        ClientProject::factory()->create([
+            'name' => 'CCC491 Rejected Job',
+            'client_name' => 'CCC491',
+            'status' => ClientProject::STATUS_REJECTED,
+        ]);
+
+        $defaultPage = $this->get(route('admin.client-projects.index'));
+        $defaultPage->assertOk();
+        $defaultHtml = $defaultPage->getContent();
+        $this->assertStringContainsString('data-active-count="0"', $defaultHtml);
+        $this->assertMatchesRegularExpression('/<option value=""[^>]*selected[^>]*>\s*Open statuses\s*<\/option>/', $defaultHtml);
+
+        $searchOpen = $this->get(route('admin.client-projects.index', [
+            'list' => 'ongoing',
+            'per_page' => 25,
+            'q' => 'CCC491',
+        ]));
+        $searchOpen->assertOk();
+        $searchOpen->assertSee('CCC491 Visit Required');
+        $searchOpen->assertSee('CCC491 Proposal Accepted');
+        $searchOpen->assertSee('CCC491 In Progress');
+        $searchOpen->assertSee('CCC491 Awaiting Final Payment');
+        $searchOpen->assertDontSee('CCC491 Completed Job');
+        $searchOpen->assertDontSee('CCC491 Cancelled Job');
+        $searchOpen->assertDontSee('CCC491 Rejected Job');
+
+        $searchAll = $this->get(route('admin.client-projects.index', [
+            'q' => 'CCC491',
+            'status' => 'all',
+        ]));
+        $searchAll->assertOk();
+        $searchAll->assertSee('CCC491 Completed Job');
+        $searchAll->assertSee('CCC491 Cancelled Job');
+        $searchAll->assertSee('CCC491 Rejected Job');
+
+        $searchLegacyAll = $this->get(route('admin.client-projects.index', [
+            'list' => 'all',
+            'q' => 'CCC491',
+        ]));
+        $searchLegacyAll->assertOk();
+        $searchLegacyAll->assertSee('CCC491 Completed Job');
+        $searchLegacyAll->assertSee('CCC491 Cancelled Job');
+        $searchLegacyAll->assertSee('CCC491 Rejected Job');
+
+        $searchCompleted = $this->get(route('admin.client-projects.index', [
+            'q' => 'CCC491',
+            'status' => ClientProject::STATUS_COMPLETED,
+        ]));
+        $searchCompleted->assertOk();
+        $searchCompleted->assertSee('CCC491 Completed Job');
+        $searchCompleted->assertDontSee('CCC491 In Progress');
+        $searchCompleted->assertDontSee('CCC491 Cancelled Job');
+        $searchCompleted->assertDontSee('CCC491 Rejected Job');
+    }
+
     private function quotation(ClientProject $project, float $amount, string $status, $sentAt): ClientProjectQuotation
     {
         return ClientProjectQuotation::query()->create([
