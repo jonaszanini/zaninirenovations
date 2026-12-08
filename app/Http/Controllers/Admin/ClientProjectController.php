@@ -43,6 +43,8 @@ class ClientProjectController extends Controller
   /** @var list<int> */
     public const LIST_PER_PAGE_OPTIONS = [10, 25, 35, 50];
 
+    public const STATUS_FILTER_ALL = 'all';
+
     public function __construct(protected ClientProjectCalendarService $calendarService, protected ClientProjectClientMailer $clientMailer)
     {
     }
@@ -50,18 +52,34 @@ class ClientProjectController extends Controller
     public function index(Request $request)
     {
         $validStatuses = ClientProject::statuses();
+        $rawStatus = (string) $request->query('status', '');
+        $rawList = (string) $request->query('list', '');
+
+        if ($rawStatus === self::STATUS_FILTER_ALL) {
+            $statusFilter = self::STATUS_FILTER_ALL;
+            $listFilter = 'all';
+        } elseif ($rawStatus === 'open') {
+            $statusFilter = '';
+            $listFilter = 'ongoing';
+        } elseif (in_array($rawStatus, $validStatuses, true)) {
+            $statusFilter = $rawStatus;
+            $listFilter = $rawList === 'all' ? 'all' : 'ongoing';
+        } elseif ($rawList === 'all') {
+            // Preserve legacy ?list=all links when no specific status is selected.
+            $statusFilter = self::STATUS_FILTER_ALL;
+            $listFilter = 'all';
+        } else {
+            $statusFilter = '';
+            $listFilter = 'ongoing';
+        }
 
         $filters = [
-            'status' => in_array((string) $request->query('status', ''), $validStatuses, true)
-                ? (string) $request->query('status')
-                : '',
+            'status' => $statusFilter,
             'q' => trim((string) $request->query('q', '')),
             'from' => (string) $request->query('from', ''),
             'to' => (string) $request->query('to', ''),
-            /** `ongoing` (default): hide completed & rejected unless a specific status is chosen. `all`: show every status when status filter is empty. */
-            'list' => in_array((string) $request->query('list', 'ongoing'), ['ongoing', 'all'], true)
-                ? (string) $request->query('list', 'ongoing')
-                : 'ongoing',
+            /** `ongoing` (default): hide closed statuses (completed, cancelled, rejected) unless `all` or a specific status is chosen. */
+            'list' => $listFilter,
         ];
 
         $referenceId = $filters['q'] !== ''
@@ -84,11 +102,13 @@ class ClientProjectController extends Controller
             ->orderByRaw('COALESCE(start_date, visit_date) ASC')
             ->orderByDesc('id');
 
-        if ($filters['status'] !== '') {
+        if ($filters['status'] === self::STATUS_FILTER_ALL) {
+            // Explicit "All statuses": include open and closed projects alike.
+        } elseif ($filters['status'] !== '') {
             $query->where('status', $filters['status']);
-        } elseif ($filters['list'] === 'ongoing' && $filters['q'] === '') {
-            // Emphasise active pipeline: exclude terminal states unless viewing "All"
-            // or searching (which implies looking for any project matching the query).
+        } else {
+            // Default ("Open statuses"): exclude closed states (completed, cancelled, rejected),
+            // including when searching by name, client, or reference in `q`.
             $query->whereNotIn('status', ClientProject::statusesHiddenFromOngoingList());
         }
 
