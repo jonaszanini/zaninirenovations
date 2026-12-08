@@ -4,18 +4,30 @@
 
 @section('content')
   @php
-    $toggleQueryBase = fn (string $listMode) => array_merge(
-        \Illuminate\Support\Arr::except(request()->query(), ['page']),
-        ['list' => $listMode],
-    );
-    $isOngoingList = (($filters['list'] ?? 'ongoing') === 'ongoing');
+    $currentStatusFilter = (string) ($filters['status'] ?? '');
+    $isOngoingScope = ($currentStatusFilter === '');
+    $isAllScope = ($currentStatusFilter === \App\Http\Controllers\Admin\ClientProjectController::STATUS_FILTER_ALL);
+    $scopeQuery = function (string $scopeStatus): array {
+        $base = \Illuminate\Support\Arr::except(request()->query(), ['page', 'list', 'status']);
+        if ($scopeStatus !== '') {
+            $base['status'] = $scopeStatus;
+        }
+
+        return $base;
+    };
     $activeFilterCount = \App\Support\AdminListFilters::activeCount([
         'q' => $filters['q'] ?? '',
-        'status' => $filters['status'] ?? '',
+        'status' => $currentStatusFilter,
         'from' => $filters['from'] ?? '',
         'to' => $filters['to'] ?? '',
     ], [], [
         'dateRange' => ['from', 'to'],
+        'allowed' => [
+            'status' => array_merge(
+                [\App\Http\Controllers\Admin\ClientProjectController::STATUS_FILTER_ALL],
+                array_keys($statusLabels)
+            ),
+        ],
     ]);
     $quickStatusKeys = [
         \App\Models\ClientProject::STATUS_QUOTE_PENDING,
@@ -23,19 +35,21 @@
         \App\Models\ClientProject::STATUS_QUOTE_SENT,
         \App\Models\ClientProject::STATUS_IN_PROGRESS,
     ];
-    $quickStatusQuery = function (string $status) use ($filters): array {
-        $base = \Illuminate\Support\Arr::except(request()->query(), ['page']);
-        if (($filters['status'] ?? '') === $status) {
+    $quickStatusQuery = function (string $status) use ($currentStatusFilter): array {
+        $base = \Illuminate\Support\Arr::except(request()->query(), ['page', 'list']);
+        if ($currentStatusFilter === $status) {
             unset($base['status']);
             return $base;
         }
 
         return array_merge($base, ['status' => $status]);
     };
-    $perPagePreservedParams = \Illuminate\Support\Arr::only(
-        request()->query(),
-        ['list', 'q', 'status', 'from', 'to']
-    );
+    $perPagePreservedParams = array_filter([
+        'q' => $filters['q'] ?? '',
+        'status' => $currentStatusFilter,
+        'from' => $filters['from'] ?? '',
+        'to' => $filters['to'] ?? '',
+    ], static fn ($value) => $value !== '' && $value !== null);
   @endphp
 
   {{-- Subheader Scope Tabs & New Project CTA --}}
@@ -43,25 +57,25 @@
     <div class="cp-projects-scope-head">
       <div class="cp-projects-scope-start">
         <div class="cp-projects-scope-toggles" role="navigation" aria-label="Project list scope" data-admin-list-sync="project-scope">
-          <a href="{{ route('admin.client-projects.index', $toggleQueryBase('ongoing')) }}"
-             class="cp-projects-scope-chip {{ $isOngoingList ? 'cp-projects-scope-chip--active' : '' }}"
-             aria-current="{{ $isOngoingList ? 'page' : 'false' }}"
+          <a href="{{ route('admin.client-projects.index', $scopeQuery('')) }}"
+             class="cp-projects-scope-chip {{ $isOngoingScope ? 'cp-projects-scope-chip--active' : '' }}"
+             aria-current="{{ $isOngoingScope ? 'page' : 'false' }}"
              data-admin-list-chip
-             data-filter-name="list"
-             data-filter-value="ongoing"
+             data-filter-name="status"
+             data-filter-value=""
              data-filter-toggle="off"
-             title="Hide Completed and Rejected (focus on work in motion).">
+             title="Show open statuses only (hide Completed, Cancelled, and Rejected).">
             <i class="fa fa-filter" aria-hidden="true"></i>
             <span>Ongoing pipeline</span>
           </a>
-          <a href="{{ route('admin.client-projects.index', $toggleQueryBase('all')) }}"
-             class="cp-projects-scope-chip {{ ! $isOngoingList ? 'cp-projects-scope-chip--active' : '' }}"
-             aria-current="{{ ! $isOngoingList ? 'page' : 'false' }}"
+          <a href="{{ route('admin.client-projects.index', $scopeQuery(\App\Http\Controllers\Admin\ClientProjectController::STATUS_FILTER_ALL)) }}"
+             class="cp-projects-scope-chip {{ $isAllScope ? 'cp-projects-scope-chip--active' : '' }}"
+             aria-current="{{ $isAllScope ? 'page' : 'false' }}"
              data-admin-list-chip
-             data-filter-name="list"
-             data-filter-value="all"
+             data-filter-name="status"
+             data-filter-value="{{ \App\Http\Controllers\Admin\ClientProjectController::STATUS_FILTER_ALL }}"
              data-filter-toggle="off"
-             title="Include Completed and Rejected with every other status.">
+             title="Include Completed, Cancelled, and Rejected with every other status.">
             <i class="fa fa-th-large" aria-hidden="true"></i>
             <span>All projects</span>
           </a>
@@ -87,7 +101,7 @@
           <span class="cp-filter-accordion__icon" aria-hidden="true"><i class="fa fa-sliders"></i></span>
           <span class="admin-filters-accordion__title cp-filter-accordion__title">
             Filters &amp; Search
-            <x-admin.info-tip label="Filters">By default Completed and Rejected are hidden. Use All projects or the Status filter below to surface them.</x-admin.info-tip>
+            <x-admin.info-tip label="Filters">By default Completed, Cancelled, and Rejected are hidden (Open statuses). Choose All statuses or All projects to include them.</x-admin.info-tip>
           </span>
           @if ($activeFilterCount > 0)
             <span class="admin-filters-accordion__badge">{{ $activeFilterCount }} active</span>
@@ -103,7 +117,6 @@
       </summary>
       <div class="cp-filter-accordion__body" id="admin-filters-client-projects-panel">
         <form method="get" action="{{ route('admin.client-projects.index') }}" class="cp-filters cp-filters--modern" data-admin-list-filters>
-          <input type="hidden" name="list" value="{{ $filters['list'] ?? 'ongoing' }}">
           <input type="hidden" name="per_page" value="{{ $perPage }}">
           <div class="cp-filter cp-filter--search">
             <label for="cp-filter-q">Search</label>
@@ -112,9 +125,10 @@
           <div class="cp-filter cp-filter--select">
             <label for="cp-filter-status">Status</label>
             <select class="admin-input" id="cp-filter-status" name="status">
-              <option value="">All statuses</option>
+              <option value="" @selected($currentStatusFilter === '')>Open statuses</option>
+              <option value="{{ \App\Http\Controllers\Admin\ClientProjectController::STATUS_FILTER_ALL }}" @selected($isAllScope)>All statuses</option>
               @foreach ($statusLabels as $statusOptionKey => $statusOptionLabel)
-                <option value="{{ $statusOptionKey }}" @selected($filters['status'] === $statusOptionKey)>{{ $statusOptionLabel }}</option>
+                <option value="{{ $statusOptionKey }}" @selected($currentStatusFilter === $statusOptionKey)>{{ $statusOptionLabel }}</option>
               @endforeach
             </select>
           </div>
@@ -136,7 +150,6 @@
         @include('admin.partials.list_filter_reset_form', [
           'resetFormId' => 'admin-list-reset-client-projects',
           'resetAction' => route('admin.client-projects.index'),
-          'resetParams' => ['list' => $filters['list'] ?? 'ongoing'],
         ])
       </div>
     </details>
@@ -146,7 +159,7 @@
       @foreach ($quickStatusKeys as $statusKey)
         @php
           $statusColor = $statusColors[$statusKey] ?? '#6b7280';
-          $isQuickStatusActive = ($filters['status'] ?? '') === $statusKey;
+          $isQuickStatusActive = $currentStatusFilter === $statusKey;
         @endphp
         <a href="{{ route('admin.client-projects.index', $quickStatusQuery($statusKey)) }}"
            class="cp-badge cp-projects-quick-status-btn @if ($isQuickStatusActive) cp-projects-quick-status-btn--active @endif"
@@ -196,13 +209,17 @@
     @if ($projects->isEmpty())
       <div class="cp-projects-empty-wrap">
         <div class="admin-empty">
-          <p>{{ (($filters['list'] ?? 'ongoing') === 'ongoing') && ($filters['status'] ?? '') === ''
-            ? 'No ongoing pipeline projects match these filters. Try All projects or adjust search and dates.'
+          <p>{{ $isOngoingScope
+            ? 'No open projects match these filters.'
             : 'No projects match these filters.' }}</p>
-          <p class="admin-form-help" style="margin-top:12px;">
-            @if (($filters['list'] ?? 'ongoing') === 'ongoing' && ($filters['status'] ?? '') === '')
-              Completed, cancelled, and rejected are hidden in the default view.&nbsp;<a href="{{ route('admin.client-projects.index', $toggleQueryBase('all')) }}">Show all projects</a>
-              &nbsp;
+          <p style="margin-top:12px;">
+            @if ($isOngoingScope)
+              <a href="{{ route('admin.client-projects.index', $scopeQuery(\App\Http\Controllers\Admin\ClientProjectController::STATUS_FILTER_ALL)) }}"
+                 data-admin-list-chip
+                 data-filter-name="status"
+                 data-filter-value="{{ \App\Http\Controllers\Admin\ClientProjectController::STATUS_FILTER_ALL }}"
+                 data-filter-toggle="off">Show all statuses</a>
+              &nbsp;&middot;&nbsp;
             @endif
             <a href="{{ route('admin.client-projects.create') }}">Create a new project</a>
           </p>
