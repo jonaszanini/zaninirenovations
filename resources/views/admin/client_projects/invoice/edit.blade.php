@@ -56,6 +56,7 @@
             : ''
     );
     $discountComment = old('discount_comment', $invoice->discount_comment ?? '');
+    $clientNote = old('client_note', $invoice->client_note ?? '');
 
     // $lockedSubtotal + $lockedHst + $lockedTotalWithHst are provided by
     // the controller. For installment-linked invoices, $lockedHst is the
@@ -438,7 +439,10 @@
                 </span>
               </div>
               <div class="cp-quotation-totals-row cp-invoice-discount-field-row">
-                <span><label for="cp-invoice-discount-comment">Discount note</label> <span class="admin-form-help">(optional, PDF)</span></span>
+                <span>
+                  <label for="cp-invoice-discount-comment">Discount note</label>
+                  <x-admin.info-tip label="Discount note">Optional. Shown on the client PDF alongside special terms.</x-admin.info-tip>
+                </span>
                 <span class="cp-discount-field-value">
                   <input type="text"
                          name="discount_comment"
@@ -487,6 +491,24 @@
             </div>
           </div>
         @endif
+      </div>
+
+      <div class="admin-form-group cp-section-spaced">
+        <span class="admin-label-with-tip">
+          <label for="cp-invoice-client-note">Note</label>
+          <span class="admin-label-with-tip__end">
+            <x-admin.info-tip label="Note">Optional. Shown in the invoice email to the client as "Note: your message". Not shown on the PDF.</x-admin.info-tip>
+          </span>
+        </span>
+        <textarea id="cp-invoice-client-note"
+                  name="client_note"
+                  class="admin-input"
+                  rows="3"
+                  maxlength="2000"
+                  placeholder="Optional note for the client email">{{ $clientNote }}</textarea>
+        @error('client_note')
+          <p class="admin-form-error">{{ $message }}</p>
+        @enderror
       </div>
 
       <div class="cp-contract-editor-actions">

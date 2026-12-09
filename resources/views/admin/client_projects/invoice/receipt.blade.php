@@ -296,10 +296,39 @@
         </tr>
       @endif
     @else
-      <tr>
-        <td class="label">Subtotal</td>
-        <td class="value" style="font-weight:400;color:#4b5563;">{{ $fmt($invoice->subtotal) }}</td>
-      </tr>
+      @php
+        $receiptDisc = (!$invoice->isManual() && $invoice->installment_number !== null)
+          ? $invoice->effectiveDiscountAmount()
+          : 0.0;
+        $receiptDiscNote = (!$invoice->isManual() && $invoice->installment_number !== null)
+          ? $invoice->discountNoteText()
+          : null;
+      @endphp
+      @if ($receiptDisc > 0.0001)
+        <tr>
+          <td class="label">Subtotal (pre-tax)</td>
+          <td class="value" style="font-weight:400;color:#4b5563;">{{ $fmt($invoice->discountablePreTaxGross()) }}</td>
+        </tr>
+        <tr>
+          <td class="label">{{ $invoice->discountPdfLabel() }}</td>
+          <td class="value" style="font-weight:400;color:#4b5563;">−{{ $fmt($receiptDisc) }}</td>
+        </tr>
+        <tr>
+          <td class="label">Net subtotal (pre-tax)</td>
+          <td class="value" style="font-weight:400;color:#4b5563;">{{ $fmt($invoice->subtotal) }}</td>
+        </tr>
+      @else
+        <tr>
+          <td class="label">Subtotal</td>
+          <td class="value" style="font-weight:400;color:#4b5563;">{{ $fmt($invoice->subtotal) }}</td>
+        </tr>
+        @if ($receiptDiscNote !== null)
+          <tr>
+            <td class="label">Special terms</td>
+            <td class="value" style="font-weight:400;color:#4b5563;">{{ $receiptDiscNote }}</td>
+          </tr>
+        @endif
+      @endif
       @if ($invoice->isHstExempt())
         <tr>
           <td class="label" colspan="2" style="font-weight:400;color:#4b5563;font-style:italic;">

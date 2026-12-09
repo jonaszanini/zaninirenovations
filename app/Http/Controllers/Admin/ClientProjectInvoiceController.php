@@ -230,6 +230,7 @@ class ClientProjectInvoiceController extends Controller
             'discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'discount_amount' => ['nullable', 'string', 'max:40'],
             'discount_comment' => ['nullable', 'string', 'max:120'],
+            'client_note' => ['nullable', 'string', 'max:2000'],
         ]);
 
         // Persist the HST-exempt flag BEFORE we recompute totals so the
@@ -339,6 +340,11 @@ class ClientProjectInvoiceController extends Controller
 
             if (array_key_exists('due_on', $data)) {
                 $invoice->due_on = $data['due_on'] ?: null;
+            }
+
+            if (array_key_exists('client_note', $data)) {
+                $note = trim(str_replace(["\r\n", "\r"], "\n", (string) ($data['client_note'] ?? '')));
+                $invoice->client_note = $note !== '' ? $note : null;
             }
 
             $invoice->save();
