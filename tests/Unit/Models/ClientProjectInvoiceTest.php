@@ -50,6 +50,34 @@ class ClientProjectInvoiceTest extends TestCase
         $this->assertSame(100.0, $invoice->effectiveDiscountAmount());
     }
 
+    public function test_client_note_text_trims_normalises_newlines_and_returns_null_when_blank(): void
+    {
+        $this->assertNull((new ClientProjectInvoice(['client_note' => null]))->clientNoteText());
+        $this->assertNull((new ClientProjectInvoice(['client_note' => "   \r\n\t  "]))->clientNoteText());
+
+        $invoice = new ClientProjectInvoice([
+            'client_note' => "  First line.\r\nSecond line.\rThird line.  ",
+        ]);
+        $this->assertSame("First line.\nSecond line.\nThird line.", $invoice->clientNoteText());
+    }
+
+    public function test_discount_pdf_label_keeps_special_terms_wording_and_includes_discount_note(): void
+    {
+        $blank = new ClientProjectInvoice(['discount_comment' => null]);
+        $this->assertSame('Special terms', $blank->discountPdfLabel());
+
+        $spaces = new ClientProjectInvoice(['discount_comment' => '   ']);
+        $this->assertSame('Special terms', $spaces->discountPdfLabel());
+
+        $comment = new ClientProjectInvoice(['discount_comment' => '  Early booking  ']);
+        $this->assertSame('Special terms (Early booking)', $comment->discountPdfLabel());
+        $this->assertStringNotContainsString('Discount', $comment->discountPdfLabel());
+
+        $prefixed = new ClientProjectInvoice(['discount_comment' => 'Special terms, cash']);
+        $this->assertSame('Special terms, cash', $prefixed->discountPdfLabel());
+        $this->assertStringNotContainsString('Discount', $prefixed->discountPdfLabel());
+    }
+
     /**
      * @dataProvider paymentMethodLabelProvider
      */

@@ -15,6 +15,10 @@
     on your <strong>{{ $project->name }}</strong> project.
   </p>
 
+  @if ($invoice->clientNoteText() !== null)
+    <p><strong>Note:</strong> {!! nl2br(e($invoice->clientNoteText()), false) !!}</p>
+  @endif
+
   @if (($receiptsAttached ?? 0) > 0)
   <p>{{ (int) $receiptsAttached }} receipt {{ (int) $receiptsAttached === 1 ? 'file is' : 'files are' }} attached. The file {{ (int) $receiptsAttached === 1 ? 'name matches' : 'names match' }} the Expenses numbers.</p>
   @endif
