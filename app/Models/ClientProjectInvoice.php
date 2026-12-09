@@ -106,6 +106,7 @@ class ClientProjectInvoice extends Model
         'discount_percent',
         'discount_amount',
         'discount_comment',
+        'client_note',
         'status',
         'sent_at',
         'due_on',
@@ -799,14 +800,40 @@ class ClientProjectInvoice extends Model
     }
 
     /**
-     * Client PDF label for the pre-tax reduction. A saved note is shown as written.
-     * The fallback is "Special terms" so the client document does not say Discount.
+     * Optional client-facing note shown in the invoice email ("Note: …").
      */
-    public function discountPdfLabel(): string
+    public function clientNoteText(): ?string
+    {
+        $note = trim(str_replace(["\r\n", "\r"], "\n", (string) ($this->client_note ?? '')));
+
+        return $note !== '' ? $note : null;
+    }
+
+    /**
+     * Trimmed discount note for installment invoices, or null when blank.
+     */
+    public function discountNoteText(): ?string
     {
         $c = trim((string) ($this->discount_comment ?? ''));
 
-        return $c !== '' ? $c : 'Special terms';
+        return $c !== '' ? $c : null;
+    }
+
+    /**
+     * Client PDF label for the pre-tax reduction. Keeps "Special terms" so
+     * client documents never say Discount, and appends any saved discount note.
+     */
+    public function discountPdfLabel(): string
+    {
+        $c = $this->discountNoteText();
+        if ($c === null) {
+            return 'Special terms';
+        }
+        if (stripos($c, 'special terms') === 0) {
+            return $c;
+        }
+
+        return 'Special terms ('.$c.')';
     }
 
     /**

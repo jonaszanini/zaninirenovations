@@ -24,6 +24,9 @@
     $showDiscPdf = !$invoice->isManual()
       && $invoice->installment_number !== null
       && $discPdf> 0.0001;
+    $discNotePdf = (!$invoice->isManual() && $invoice->installment_number !== null)
+      ? $invoice->discountNoteText()
+      : null;
     $dateStr = \App\Support\EasternStandardTimeDisplay::formatInstantLongDate($invoice->sent_at ?: now());
     $dueStr = $invoice->dueOnLabel(true);
   @endphp
@@ -553,6 +556,12 @@
       </tr>
     </tfoot>
   </table>
+  @endif
+
+  @if (!$showDiscPdf && $discNotePdf !== null)
+    <p style="margin: -4pt 0 12pt; font-size: 10pt; color: #4b5563;">
+      <strong style="color: #1f2937;">Special terms:</strong> {{ $discNotePdf }}
+    </p>
   @endif
 
   <table class="pay-instructions-table">
