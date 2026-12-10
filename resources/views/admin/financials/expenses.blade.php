@@ -43,6 +43,7 @@
 .gf-quick-expense-form .admin-form-group--date { flex: 0 0 120px; }
 .gf-quick-expense-form .admin-form-group--desc { flex: 1 1 200px; min-width: 120px; }
 .gf-quick-expense-form .admin-form-group--amount { flex: 0 0 100px; }
+.gf-quick-expense-form .admin-form-group--tax { flex: 0 0 auto; }
 .gf-quick-expense-form .admin-form-group--submit { flex: 0 0 auto; }
 .gf-quick-expense-receipt { margin-top: 8px; }
 @media (max-width: 700px) {
@@ -52,7 +53,8 @@
     gap: 10px;
   }
   .gf-quick-expense-form .admin-form-group--project,
-  .gf-quick-expense-form .admin-form-group--desc {
+  .gf-quick-expense-form .admin-form-group--desc,
+  .gf-quick-expense-form .admin-form-group--tax {
     grid-column: 1 / -1;
   }
   .gf-quick-expense-form .admin-form-group--date,
@@ -113,6 +115,22 @@
           <label for="gf-expense-amount">Amount <span class="cp-required">*</span></label>
           <input type="text" id="gf-expense-amount" name="amount" class="admin-input cp-money-input" inputmode="decimal" autocomplete="off" placeholder="0.00" required data-cp-money-entry="direct">
           @error('amount') <p class="admin-form-error">{{ $message }}</p> @enderror
+        </div>
+        <div class="admin-form-group admin-form-group--tax cp-finance-form-tax">
+          <div class="cp-before-tax-preview" data-cp-before-tax-preview hidden></div>
+          <div class="cp-finance-form-tax__control">
+            @include('admin.partials.checkbox', [
+              'name' => 'before_tax',
+              'id' => 'gf-expense-before-tax',
+              'label' => 'Before tax (+13%)',
+              'checked' => (bool) old('before_tax', false),
+              'info' => 'Check when the entered amount is pre-tax. Adds 13% HST on save so the stored expense total includes tax.',
+              'attrs' => [
+                'data-cp-expense-before-tax' => '1',
+                'data-hst-rate' => (string) \App\Models\ClientProject::HST_RATE,
+              ],
+            ])
+          </div>
         </div>
         <div class="admin-form-group admin-form-group--submit">
           <button type="submit" class="admin-btn admin-btn--primary">

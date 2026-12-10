@@ -25,6 +25,21 @@ class ClientProjectExpense extends Model
         'expense_ref' => 'integer',
     ];
 
+    /**
+     * Resolve the tax-included CAD amount to store from a submitted form value.
+     */
+    public static function resolveSubmittedAmount(float|int|string $amount, bool $beforeTax = false): float
+    {
+        $base = round((float) $amount, 2);
+        if (! $beforeTax) {
+            return $base;
+        }
+
+        $hst = round($base * ClientProject::HST_RATE, 2);
+
+        return round($base + $hst, 2);
+    }
+
     protected static function booted(): void
     {
         static::deleting(function (self $expense): void {
