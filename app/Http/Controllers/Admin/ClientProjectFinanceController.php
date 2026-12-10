@@ -432,11 +432,17 @@ class ClientProjectFinanceController extends Controller
             'occurred_on' => ['required', 'date'],
             'description' => ['required', 'string', 'max:500'],
             'amount' => ['required', 'numeric', 'min:0.01'],
+            'before_tax' => ['nullable', 'boolean'],
             'receipt' => $this->expenseReceiptFileRules(false),
         ]);
 
+        $amount = ClientProjectExpense::resolveSubmittedAmount(
+            $data['amount'],
+            $request->boolean('before_tax')
+        );
+
         try {
-            DB::transaction(function () use ($request, $client_project, $data) {
+            DB::transaction(function () use ($request, $client_project, $data, $amount) {
                 ClientProject::whereKey($client_project->id)->lockForUpdate()->first();
 
                 $nextRef = (int) ClientProjectExpense::where('client_project_id', $client_project->id)->max('expense_ref') + 1;
@@ -445,7 +451,7 @@ class ClientProjectFinanceController extends Controller
                     'expense_ref' => $nextRef,
                     'occurred_on' => $data['occurred_on'],
                     'description' => $data['description'],
-                    'amount' => $data['amount'],
+                    'amount' => $amount,
                     'receipt_path' => null,
                 ]);
 
@@ -613,10 +619,14 @@ class ClientProjectFinanceController extends Controller
                 'receipt' => $this->expenseReceiptFileRules(true),
             ]);
         } else {
-            $validator = Validator::make($request->all(), [
+            $input = $request->all();
+            $input['amount'] = CadMoney::stripGrouping($request->input('amount'));
+
+            $validator = Validator::make($input, [
                 'occurred_on' => ['required', 'date'],
                 'description' => ['required', 'string', 'max:500'],
                 'amount' => ['required', 'numeric', 'min:0.01'],
+                'before_tax' => ['nullable', 'boolean'],
                 'receipt' => $this->expenseReceiptFileRules(false),
             ]);
         }
@@ -650,10 +660,14 @@ class ClientProjectFinanceController extends Controller
                     }
                     $expense->update(['receipt_path' => $newPath]);
                 } else {
+                    $amount = ClientProjectExpense::resolveSubmittedAmount(
+                        $data['amount'],
+                        $request->boolean('before_tax')
+                    );
                     $update = [
                         'occurred_on' => $data['occurred_on'],
                         'description' => $data['description'],
-                        'amount' => $data['amount'],
+                        'amount' => $amount,
                     ];
                     if ($request->hasFile('receipt')) {
                         $oldPath = $expense->receipt_path;

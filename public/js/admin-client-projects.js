@@ -1289,6 +1289,48 @@
     });
   }
 
+  function wireExpenseBeforeTax(checkbox) {
+    if (!checkbox || checkbox._cpBeforeTaxWired) return;
+    checkbox._cpBeforeTaxWired = true;
+
+    var form = checkbox.closest ? checkbox.closest('form') : null;
+    if (!form) return;
+    var amountInput = form.querySelector('input[name="amount"]');
+    var preview = form.querySelector('[data-cp-before-tax-preview]');
+    if (!amountInput || !preview) return;
+
+    var rate = parseFloat(checkbox.getAttribute('data-hst-rate'));
+    if (!isFinite(rate) || rate <= 0) rate = 0.13;
+
+    function syncPreview() {
+      if (!checkbox.checked) {
+        preview.hidden = true;
+        preview.textContent = '';
+        return;
+      }
+      var parsed = parseDirectCadMoney(amountInput.value, 2, {});
+      if (!parsed.ok || parsed.empty || !(parsed.num > 0)) {
+        preview.hidden = true;
+        preview.textContent = '';
+        return;
+      }
+      var base = roundToPlaces(parsed.num, 2);
+      var hst = roundToPlaces(base * rate, 2);
+      var total = roundToPlaces(base + hst, 2);
+      preview.textContent = 'Total: ' + formatMoney(total);
+      preview.hidden = false;
+    }
+
+    checkbox.addEventListener('change', syncPreview);
+    amountInput.addEventListener('input', syncPreview);
+    amountInput.addEventListener('blur', syncPreview);
+    syncPreview();
+  }
+
+  function initExpenseBeforeTax() {
+    document.querySelectorAll('[data-cp-expense-before-tax]').forEach(wireExpenseBeforeTax);
+  }
+
   function initHelperPayForm() {
     var form = document.querySelector('[data-cp-helper-pay-form]');
     if (!form || form._cpHelperPayWired) return;
@@ -1517,6 +1559,7 @@
     initTimeForms();
     initTimeEditToggles();
     initExpenseEditToggles();
+    initExpenseBeforeTax();
     initHelperPayForm();
     initHelperAckForm();
     initBillingTypeToggle();

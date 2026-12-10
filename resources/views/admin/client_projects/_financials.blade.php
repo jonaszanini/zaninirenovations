@@ -444,7 +444,7 @@
   </h3>
   <form action="{{ route('admin.client-projects.expenses.store', $project) }}" method="post" enctype="multipart/form-data" class="cp-finance-form">
     @csrf
-    <div class="cp-finance-form-grid">
+    <div class="cp-finance-form-grid cp-finance-form-grid--expense">
       <div class="admin-form-group cp-finance-form-date">
         <label>Date</label>
         <input class="admin-input" type="date" name="occurred_on" required value="{{ now()->toDateString() }}">
@@ -463,6 +463,22 @@
                  autocomplete="off"
                  placeholder="0.00"
                  value="{{ old('amount') }}" data-cp-money-entry="direct">
+        </div>
+      </div>
+      <div class="admin-form-group cp-finance-form-tax">
+        <div class="cp-before-tax-preview" data-cp-before-tax-preview hidden></div>
+        <div class="cp-finance-form-tax__control">
+          @include('admin.partials.checkbox', [
+            'name' => 'before_tax',
+            'id' => 'cp-expense-before-tax',
+            'label' => 'Before tax (+13%)',
+            'checked' => ! session('open_expense_edit') && (bool) old('before_tax', false),
+            'info' => 'Check when the entered amount is pre-tax. Adds 13% HST on save so the stored expense total includes tax.',
+            'attrs' => [
+              'data-cp-expense-before-tax' => '1',
+              'data-hst-rate' => (string) \App\Models\ClientProject::HST_RATE,
+            ],
+          ])
         </div>
       </div>
       <div class="admin-form-group cp-finance-form-actions">
@@ -549,7 +565,7 @@
                   @csrf
                   @method('PUT')
                   @if (! $expenseOnInvoice)
-                    <div class="cp-finance-form-grid">
+                    <div class="cp-finance-form-grid cp-finance-form-grid--expense-edit">
                       <div class="admin-form-group cp-finance-form-date">
                         <label for="cp-expense-edit-date-{{ $expense->id }}">Date</label>
                         <input class="admin-input" type="date" id="cp-expense-edit-date-{{ $expense->id }}" name="occurred_on" required value="{{ old('occurred_on', $expense->occurred_on->toDateString()) }}">
@@ -567,6 +583,22 @@
                                  inputmode="decimal"
                                  autocomplete="off"
                                  value="{{ old('amount', number_format((float) $expense->amount, 2, '.', '')) }}" data-cp-money-entry="direct">
+                        </div>
+                      </div>
+                      <div class="admin-form-group cp-finance-form-tax">
+                        <div class="cp-before-tax-preview" data-cp-before-tax-preview hidden></div>
+                        <div class="cp-finance-form-tax__control">
+                          @include('admin.partials.checkbox', [
+                            'name' => 'before_tax',
+                            'id' => 'cp-expense-edit-before-tax-'.$expense->id,
+                            'label' => 'Before tax (+13%)',
+                            'checked' => $expenseEditOpen && (bool) old('before_tax', false),
+                            'info' => 'Stored expenses already include tax. Check only if you enter a new pre-tax amount here so 13% HST is added on save.',
+                            'attrs' => [
+                              'data-cp-expense-before-tax' => '1',
+                              'data-hst-rate' => (string) \App\Models\ClientProject::HST_RATE,
+                            ],
+                          ])
                         </div>
                       </div>
                     </div>

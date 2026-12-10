@@ -239,6 +239,7 @@ class GlobalFinancialsController extends Controller
             'occurred_on' => ['required', 'date'],
             'description' => ['required', 'string', 'max:500'],
             'amount' => ['required', 'numeric', 'min:0.01'],
+            'before_tax' => ['nullable', 'boolean'],
             'receipt' => ['nullable', 'file', 'mimes:pdf,webp,jpeg,jpg,png', 'max:10240'],
         ]);
 
@@ -248,7 +249,12 @@ class GlobalFinancialsController extends Controller
             return back()->with('error', 'Expenses are only available for accepted projects.');
         }
 
-        DB::transaction(function () use ($request, $project, $data) {
+        $amount = ClientProjectExpense::resolveSubmittedAmount(
+            $data['amount'],
+            $request->boolean('before_tax')
+        );
+
+        DB::transaction(function () use ($request, $project, $data, $amount) {
             ClientProject::whereKey($project->id)->lockForUpdate()->first();
 
             $nextRef = (int) ClientProjectExpense::where('client_project_id', $project->id)->max('expense_ref') + 1;
@@ -257,7 +263,7 @@ class GlobalFinancialsController extends Controller
                 'expense_ref' => $nextRef,
                 'occurred_on' => $data['occurred_on'],
                 'description' => $data['description'],
-                'amount' => $data['amount'],
+                'amount' => $amount,
                 'receipt_path' => null,
             ]);
 
