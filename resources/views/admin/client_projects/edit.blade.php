@@ -137,6 +137,22 @@
                   @error('client_name') <p class="admin-form-error">{{ $message }}</p> @enderror
                 </div>
 
+                <div class="admin-form-group cp-edit-span-4">
+                  <span class="admin-label-with-tip">
+                    <label for="cp-client-contact-name">Contact person</label>
+                    <x-admin.info-tip label="Contact person">Optional on site or day to day contact person when the client is a building, condo corporation, or company.</x-admin.info-tip>
+                  </span>
+                  <input type="text"
+                         id="cp-client-contact-name"
+                         name="client_contact_name"
+                         value="{{ old('client_contact_name', $project->client_contact_name) }}"
+                         maxlength="255"
+                         placeholder="e.g. Property manager or superintendent"
+                         @class(['admin-input', 'is-invalid' => $errors->has('client_contact_name')])
+                         @disabled($clientFieldsLocked)>
+                  @error('client_contact_name') <p class="admin-form-error">{{ $message }}</p> @enderror
+                </div>
+
                 <div class="admin-form-group cp-edit-span-3">
                   <label for="cp-client-phone">Phone number</label>
                   <input type="text"
@@ -164,7 +180,7 @@
                   @error('client_email') <p class="admin-form-error">{{ $message }}</p> @enderror
                 </div>
 
-                <div class="admin-form-group cp-edit-span-5">
+                <div class="admin-form-group cp-edit-span-4">
                   <span class="admin-label-with-tip">
                     <label for="cp-client-email-secondary">Secondary email</label>
                     <x-admin.info-tip label="Secondary email">Optional — CC'd on every client email.</x-admin.info-tip>
@@ -180,7 +196,23 @@
                   @error('client_email_secondary') <p class="admin-form-error">{{ $message }}</p> @enderror
                 </div>
 
-                <div class="cp-edit-span-7 cp-edit-address-col">
+                <div class="admin-form-group cp-edit-span-4">
+                  <span class="admin-label-with-tip">
+                    <label for="cp-client-billing-email">Billing email</label>
+                    <x-admin.info-tip label="Billing email">Optional. When filled, all invoices, receipts, refund receipts, and payment reminders are sent only to this email instead of Email and Secondary email.</x-admin.info-tip>
+                  </span>
+                  <input type="email"
+                         id="cp-client-billing-email"
+                         name="client_billing_email"
+                         value="{{ old('client_billing_email', $project->client_billing_email) }}"
+                         maxlength="255"
+                         placeholder="billing@company.com"
+                         @class(['admin-input', 'is-invalid' => $errors->has('client_billing_email')])
+                         @disabled($clientFieldsLocked)>
+                  @error('client_billing_email') <p class="admin-form-error">{{ $message }}</p> @enderror
+                </div>
+
+                <div class="cp-edit-span-12 cp-edit-address-col">
                   @include('admin.partials.places_address_field', [
                     'inputId' => 'cp-client-address',
                     'addressName' => 'client_address',

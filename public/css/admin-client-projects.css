@@ -11290,6 +11290,11 @@ body.cp-modal-open {
   align-items: start;
 }
 
+.cp-edit-grid-client > .admin-form-group {
+  margin-bottom: 0;
+  min-width: 0;
+}
+
 .cp-edit-collapsible {
   margin-top: 12px;
   border: 1px solid var(--admin-border, #e2e8f0);
@@ -11534,6 +11539,7 @@ body.cp-modal-open {
   .cp-edit-span-4 { grid-column: span 4; }
   .cp-edit-span-5 { grid-column: span 5; }
   .cp-edit-span-7 { grid-column: span 7; }
+  .cp-edit-span-12 { grid-column: 1 / -1; }
 }
 
 /* Wide desktop (1180px+ / 1280px+ viewport): two-column page with sticky right rail */

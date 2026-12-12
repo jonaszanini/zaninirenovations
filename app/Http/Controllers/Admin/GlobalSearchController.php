@@ -32,7 +32,10 @@ class GlobalSearchController extends Controller
             $clients = Client::query()
                 ->where(function ($sub) use ($q) {
                     $sub->where('name', 'like', '%'.$q.'%')
+                        ->orWhere('contact_name', 'like', '%'.$q.'%')
                         ->orWhere('email', 'like', '%'.$q.'%')
+                        ->orWhere('email_secondary', 'like', '%'.$q.'%')
+                        ->orWhere('billing_email', 'like', '%'.$q.'%')
                         ->orWhere('phone', 'like', '%'.$q.'%')
                         ->orWhere('address', 'like', '%'.$q.'%');
                 })
@@ -44,7 +47,10 @@ class GlobalSearchController extends Controller
                 ->where(function ($sub) use ($q) {
                     $sub->where('name', 'like', '%'.$q.'%')
                         ->orWhere('client_name', 'like', '%'.$q.'%')
+                        ->orWhere('client_contact_name', 'like', '%'.$q.'%')
                         ->orWhere('client_email', 'like', '%'.$q.'%')
+                        ->orWhere('client_email_secondary', 'like', '%'.$q.'%')
+                        ->orWhere('client_billing_email', 'like', '%'.$q.'%')
                         ->orWhere('client_phone', 'like', '%'.$q.'%')
                         ->orWhere('client_address', 'like', '%'.$q.'%');
                     $referenceId = ClientProject::idFromReferenceSearch($q);
@@ -135,7 +141,10 @@ class GlobalSearchController extends Controller
             ->where(function ($query) use ($q, $referenceId) {
                 $query->where('name', 'like', '%' . $q . '%')
                     ->orWhere('client_name', 'like', '%' . $q . '%')
+                    ->orWhere('client_contact_name', 'like', '%' . $q . '%')
                     ->orWhere('client_email', 'like', '%' . $q . '%')
+                    ->orWhere('client_email_secondary', 'like', '%' . $q . '%')
+                    ->orWhere('client_billing_email', 'like', '%' . $q . '%')
                     ->orWhere('client_phone', 'like', '%' . $q . '%')
                     ->orWhere('client_address', 'like', '%' . $q . '%');
                 if ($referenceId) {
@@ -167,7 +176,8 @@ class GlobalSearchController extends Controller
                     ->orWhere('title', 'like', '%' . $q . '%');
             })
             ->orWhereHas('project', function ($sub) use ($q) {
-                $sub->where('client_name', 'like', '%' . $q . '%');
+                $sub->where('client_name', 'like', '%' . $q . '%')
+                    ->orWhere('client_contact_name', 'like', '%' . $q . '%');
             })
             ->orderByDesc('updated_at')
             ->limit(self::API_LIMIT)
@@ -196,6 +206,8 @@ class GlobalSearchController extends Controller
             })
             ->orWhereHas('project', function ($sub) use ($q) {
                 $sub->where('client_name', 'like', '%' . $q . '%')
+                    ->orWhere('client_contact_name', 'like', '%' . $q . '%')
+                    ->orWhere('client_billing_email', 'like', '%' . $q . '%')
                     ->orWhere('name', 'like', '%' . $q . '%');
             })
             ->orderByDesc('updated_at')
@@ -221,7 +233,10 @@ class GlobalSearchController extends Controller
         return Client::query()
             ->where(function ($query) use ($q) {
                 $query->where('name', 'like', '%' . $q . '%')
+                    ->orWhere('contact_name', 'like', '%' . $q . '%')
                     ->orWhere('email', 'like', '%' . $q . '%')
+                    ->orWhere('email_secondary', 'like', '%' . $q . '%')
+                    ->orWhere('billing_email', 'like', '%' . $q . '%')
                     ->orWhere('phone', 'like', '%' . $q . '%');
             })
             ->orderBy('name')

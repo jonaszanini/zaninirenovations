@@ -68,8 +68,10 @@ class ClientProject extends Model
         'contacted_via',
         'conversation_on',
         'client_name',
+        'client_contact_name',
         'client_email',
         'client_email_secondary',
+        'client_billing_email',
         'client_phone',
         'client_address',
         'client_address_place_id',
@@ -194,8 +196,10 @@ class ClientProject extends Model
         return [
             'client_id',
             'client_name',
+            'client_contact_name',
             'client_email',
             'client_email_secondary',
+            'client_billing_email',
             'client_phone',
             'client_address',
             'client_address_place_id',
@@ -211,8 +215,10 @@ class ClientProject extends Model
     {
         return [
             'client_name',
+            'client_contact_name',
             'client_email',
             'client_email_secondary',
+            'client_billing_email',
             'client_phone',
             'client_address',
             'client_address_place_id',
@@ -247,6 +253,11 @@ class ClientProject extends Model
         return Attribute::get(fn (?string $value) => $this->effectiveClientField('client_name', $value));
     }
 
+    protected function clientContactName(): Attribute
+    {
+        return Attribute::get(fn (?string $value) => $this->effectiveClientField('client_contact_name', $value));
+    }
+
     protected function clientEmail(): Attribute
     {
         return Attribute::get(fn (?string $value) => $this->effectiveClientField('client_email', $value));
@@ -255,6 +266,11 @@ class ClientProject extends Model
     protected function clientEmailSecondary(): Attribute
     {
         return Attribute::get(fn (?string $value) => $this->effectiveClientField('client_email_secondary', $value));
+    }
+
+    protected function clientBillingEmail(): Attribute
+    {
+        return Attribute::get(fn (?string $value) => $this->effectiveClientField('client_billing_email', $value));
     }
 
     protected function clientPhone(): Attribute
@@ -594,6 +610,59 @@ class ClientProject extends Model
         $cc = $this->secondaryClientEmail();
 
         return $cc ? "{$primary} (cc {$cc})" : $primary;
+    }
+
+    /**
+     * Dedicated billing email address for invoices, receipts, refunds, and reminders.
+     */
+    public function billingClientEmail(): ?string
+    {
+        $billing = trim((string) $this->client_billing_email);
+
+        return $billing !== '' ? $billing : null;
+    }
+
+    /**
+     * Primary recipient for billing emails (billing email if set, else main client email).
+     */
+    public function billingEmailTo(): ?string
+    {
+        $billing = $this->billingClientEmail();
+        if ($billing !== null) {
+            return $billing;
+        }
+
+        $primary = trim((string) $this->client_email);
+
+        return $primary !== '' ? $primary : null;
+    }
+
+    /**
+     * CC recipient for billing emails. Suppressed when a dedicated billing email is set.
+     */
+    public function billingEmailCc(): ?string
+    {
+        if ($this->billingClientEmail() !== null) {
+            return null;
+        }
+
+        return $this->secondaryClientEmail();
+    }
+
+    public function hasBillingEmailChannel(): bool
+    {
+        return $this->billingEmailTo() !== null;
+    }
+
+    /**
+     * Human-friendly recipient label for billing email confirmations and logs.
+     */
+    public function billingEmailRecipientsLabel(): string
+    {
+        $to = (string) ($this->billingEmailTo() ?? '');
+        $cc = $this->billingEmailCc();
+
+        return ($to !== '' && $cc) ? "{$to} (cc {$cc})" : $to;
     }
 
     /**
@@ -1612,9 +1681,15 @@ class ClientProject extends Model
         $lines[] = '';
         $lines[] = '--- Client & site ---';
         $lines[] = 'Client name: '.($this->client_name ?: '—');
+        if (trim((string) ($this->client_contact_name ?? '')) !== '') {
+            $lines[] = 'Contact person: '.$this->client_contact_name;
+        }
         $lines[] = 'Email: '.(trim((string) $this->client_email) !== '' ? $this->client_email : '—');
         if (trim((string) ($this->client_email_secondary ?? '')) !== '') {
             $lines[] = 'Secondary email (CC): '.$this->client_email_secondary;
+        }
+        if (trim((string) ($this->client_billing_email ?? '')) !== '') {
+            $lines[] = 'Billing email: '.$this->client_billing_email;
         }
         $lines[] = 'Phone: '.(trim((string) $this->client_phone) !== '' ? self::formatPhone($this->client_phone) : '—');
         $lines[] = 'Service address: '.(trim((string) ($this->client_address ?? '')) !== '' ? $this->client_address : '—');

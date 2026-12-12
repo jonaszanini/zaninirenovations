@@ -17,8 +17,10 @@ class Client extends Model
 {
     protected $fillable = [
         'name',
+        'contact_name',
         'email',
         'email_secondary',
+        'billing_email',
         'phone',
         'sms_intro_sent_at',
         'address',
@@ -118,8 +120,10 @@ class Client extends Model
 
         return $query->where(function (Builder $sub) use ($like, $digits) {
             $sub->where('name', 'like', $like)
+                ->orWhere('contact_name', 'like', $like)
                 ->orWhere('email', 'like', $like)
                 ->orWhere('email_secondary', 'like', $like)
+                ->orWhere('billing_email', 'like', $like)
                 ->orWhere('phone', 'like', $like)
                 ->orWhere('address', 'like', $like)
                 ->orWhereHas('projects', function ($projects) use ($like) {
@@ -226,8 +230,10 @@ class Client extends Model
         return [
             'id' => $this->id,
             'name' => $this->name,
+            'contact_name' => $this->contact_name,
             'email' => $this->email,
             'email_secondary' => $this->email_secondary,
+            'billing_email' => $this->billing_email,
             'phone' => $this->phone,
             'address' => $this->address,
             'address_place_id' => $this->address_place_id,

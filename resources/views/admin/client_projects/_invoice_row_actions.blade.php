@@ -47,7 +47,7 @@
   // The two delivery channels are independent — a missing phone must not
   // disable email (and vice-versa).
   $contactBlockersForEmail = [];
-  if (blank(trim((string) $project->client_email))) {
+  if (! $project->hasBillingEmailChannel()) {
       $contactBlockersForEmail[] = "Add the client's email address.";
   }
 
@@ -80,15 +80,15 @@
   $needsProjectEdit = count($contactBlockersForEmail) > 0
       || ($invoice && \App\Models\ClientProject::phoneDigitsForSms($project->client_phone) === null);
 
-  $clientEmail = $project->clientEmailRecipientsLabel();
+  $clientEmail = $project->billingEmailRecipientsLabel();
   $clientSms = $project->clientSmsRecipientsLabel();
   $sendConfirm = "This will generate a new PDF, email it to {$clientEmail}, and save it on the server. Continue?";
   $expenseReceiptCount = $project->expenses->filter(fn ($expense) => filled($expense->receipt_path))->count();
   $sendReceiptCheckbox = $expenseReceiptCount > 0;
   $sendConfirmLabel = ($invoice && $invoice->wasEverSent()) ? 'Resend' : 'Send';
   $smsConfirm = "Send an SMS to {$clientSms} with a secure link to view or download this invoice PDF?";
-  $canReminder = filled(trim((string) $project->client_email)) || $canSms;
-  $reminderConfirm = filled(trim((string) $project->client_email))
+  $canReminder = $project->hasBillingEmailChannel() || $canSms;
+  $reminderConfirm = $project->hasBillingEmailChannel()
     ? "Email a payment reminder to {$clientEmail} now?"
     : "Send a payment reminder SMS to {$clientSms} now?";
 
@@ -130,7 +130,7 @@
   @endunless
 @elseif ($invoiceActionsReadOnly)
   @php
-    $clientEmail = $project->clientEmailRecipientsLabel();
+    $clientEmail = $project->billingEmailRecipientsLabel();
     if ($invoice->wasEverSent()) {
         $deleteConfirm = "Invoice #{$invoice->invoice_number} has already been emailed to {$clientEmail}. Deleting it removes the invoice from our records. The client will still have the old PDF in their inbox. Continue?";
     } else {

@@ -355,7 +355,7 @@
           <p class="name">{{ $project->invoiceBillToName() ?: 'Not set' }}</p>
           <p class="line">{!! nl2br(e($project->invoiceBillToAddress() !== '' ? $project->invoiceBillToAddress() : 'Not set')) !!}</p>
           <p class="line">{{ \App\Models\ClientProject::formatPhone($project->client_phone) ?: 'Not set' }}</p>
-          <p class="line">{{ $project->client_email ?: 'Not set' }}</p>
+          <p class="line">{{ $project->billingEmailTo() ?: 'Not set' }}</p>
           <p class="line" style="margin-top:4pt;font-style:italic;color:#4b5563;">
             Project: {{ $project->name }}
           </p>

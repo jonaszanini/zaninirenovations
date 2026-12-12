@@ -22,8 +22,10 @@
   'emptyQueryMessage' => 'No clients in the directory yet',
   'fill' => [
     'name' => 'cp-client-name',
+    'contact_name' => 'cp-client-contact-name',
     'email' => 'cp-client-email',
     'email_secondary' => 'cp-client-email-secondary',
+    'billing_email' => 'cp-client-billing-email',
     'phone_display' => 'cp-client-phone',
     'address' => 'cp-client-address',
     'address_place_id' => 'cp-client-address-place-id',

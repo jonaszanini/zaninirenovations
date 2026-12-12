@@ -83,7 +83,7 @@ class ClientProjectInvoiceReminderService
             return ['ok' => false, 'channel' => null, 'detail' => 'This invoice has no due date, so a past due reminder is not sent.'];
         }
 
-        if (filled(trim((string) $project->client_email))) {
+        if ($project->hasBillingEmailChannel()) {
             return $this->sendEmailReminder($project, $invoice);
         }
 
@@ -105,7 +105,8 @@ class ClientProjectInvoiceReminderService
      */
     private function sendEmailReminder(ClientProject $project, ClientProjectInvoice $invoice): array
     {
-        $cc = $project->secondaryClientEmail();
+        $to = (string) $project->billingEmailTo();
+        $cc = $project->billingEmailCc();
         $reminderSubject = "Payment reminder, invoice {$invoice->invoice_number}";
         $reminderDescription = "Payment reminder for invoice {$invoice->invoice_number}, outstanding "
             .ClientProject::formatMoney((float) $invoice->total)
@@ -113,7 +114,7 @@ class ClientProjectInvoiceReminderService
 
         try {
             $bytes = $this->invoicePdfBytes($project, $invoice);
-            $mailer = Mail::to($project->client_email);
+            $mailer = Mail::to($to);
             if ($cc) {
                 $mailer->cc($cc);
             }
@@ -127,7 +128,7 @@ class ClientProjectInvoiceReminderService
             $this->logger->logEmail(
                 $project,
                 ClientCommunicationLog::REASON_INVOICE_REMINDER,
-                $project->client_email,
+                $to,
                 $cc,
                 $reminderSubject,
                 $reminderDescription,
@@ -142,7 +143,7 @@ class ClientProjectInvoiceReminderService
             $this->logger->logEmail(
                 $project,
                 ClientCommunicationLog::REASON_INVOICE_REMINDER,
-                $project->client_email,
+                $to,
                 $cc,
                 $reminderSubject,
                 $reminderDescription,
@@ -156,10 +157,10 @@ class ClientProjectInvoiceReminderService
 
         $this->recordHistory(
             $project,
-            "Payment reminder for invoice {$invoice->invoice_number} emailed to {$project->clientEmailRecipientsLabel()}."
+            "Payment reminder for invoice {$invoice->invoice_number} emailed to {$project->billingEmailRecipientsLabel()}."
         );
 
-        return ['ok' => true, 'channel' => 'email', 'detail' => $project->clientEmailRecipientsLabel()];
+        return ['ok' => true, 'channel' => 'email', 'detail' => $project->billingEmailRecipientsLabel()];
     }
 
     /**

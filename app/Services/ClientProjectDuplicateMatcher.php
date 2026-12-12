@@ -81,7 +81,8 @@ class ClientProjectDuplicateMatcher
                 }
                 if ($emailNorm !== '') {
                     $q->orWhereRaw('LOWER(TRIM(client_email)) = ?', [$emailNorm])
-                        ->orWhereRaw('LOWER(TRIM(client_email_secondary)) = ?', [$emailNorm]);
+                        ->orWhereRaw('LOWER(TRIM(client_email_secondary)) = ?', [$emailNorm])
+                        ->orWhereRaw('LOWER(TRIM(client_billing_email)) = ?', [$emailNorm]);
                 }
                 if ($phoneDigits !== null) {
                     $q->orWhere('client_phone', $phoneDigits)
@@ -308,7 +309,8 @@ class ClientProjectDuplicateMatcher
         if ($emailNorm !== '') {
             $existingEmail = strtolower(trim((string) $existing->client_email));
             $existingSecondary = strtolower(trim((string) $existing->client_email_secondary));
-            if ($existingEmail === $emailNorm || $existingSecondary === $emailNorm) {
+            $existingBilling = strtolower(trim((string) $existing->client_billing_email));
+            if ($existingEmail === $emailNorm || $existingSecondary === $emailNorm || $existingBilling === $emailNorm) {
                 return true;
             }
         }

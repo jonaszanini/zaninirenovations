@@ -175,7 +175,7 @@
             fn ($row) => trim((string) ($row['description'] ?? '')) !== '' && (float) ($row['amount'] ?? 0) > 0
         );
         $invSendBlockers = [];
-        if (blank(trim((string) $project->client_email))) {
+        if (! $project->hasBillingEmailChannel()) {
             $invSendBlockers[] = "Add the client's email address.";
         }
         if (count($invCompleteItems) === 0) {
@@ -189,7 +189,7 @@
             ? 'Generate a fresh PDF and email it to the client.'
             : implode(' ', $invSendBlockers);
 
-        $invClientEmail = $project->clientEmailRecipientsLabel();
+        $invClientEmail = $project->billingEmailRecipientsLabel();
         $invSendConfirm = "This will generate a new PDF, email it to {$invClientEmail}, and save it on the server. Continue?";
         $invReceiptCount = $project->expenses->filter(fn ($expense) => filled($expense->receipt_path))->count();
         $invSendReceiptCheckbox = $invReceiptCount > 0;

@@ -157,8 +157,17 @@
         </div>
       </div>
 
-      @if ($project->client_phone || $project->client_email || $project->secondaryClientEmail() || $project->client_address)
+      @if (filled(trim((string) $project->client_contact_name)) || $project->client_phone || $project->client_email || $project->secondaryClientEmail() || $project->billingClientEmail() || $project->client_address)
         <div class="cp-header-details">
+          @if (filled(trim((string) $project->client_contact_name)))
+            <div class="cp-header-detail">
+              <span class="cp-header-detail__icon" aria-hidden="true"><i class="fa fa-user-o"></i></span>
+              <span class="cp-header-detail__body">
+                <span class="cp-header-detail__label">Contact</span>
+                <span class="cp-header-detail__value">{{ $project->client_contact_name }}</span>
+              </span>
+            </div>
+          @endif
           @if ($project->client_phone)
             <div class="cp-header-detail">
               <span class="cp-header-detail__icon" aria-hidden="true"><i class="fa fa-phone"></i></span>
@@ -188,6 +197,15 @@
               <span class="cp-header-detail__body">
                 <span class="cp-header-detail__label">CC email</span>
                 <a class="cp-header-detail__value" href="mailto:{{ $project->secondaryClientEmail() }}" title="Secondary email — CC'd on every client email">{{ $project->secondaryClientEmail() }}</a>
+              </span>
+            </div>
+          @endif
+          @if ($project->billingClientEmail())
+            <div class="cp-header-detail">
+              <span class="cp-header-detail__icon" aria-hidden="true"><i class="fa fa-file-text-o"></i></span>
+              <span class="cp-header-detail__body">
+                <span class="cp-header-detail__label">Billing email</span>
+                <a class="cp-header-detail__value" href="mailto:{{ $project->billingClientEmail() }}" title="Billing email, receives invoices, receipts, and payment reminders">{{ $project->billingClientEmail() }}</a>
               </span>
             </div>
           @endif

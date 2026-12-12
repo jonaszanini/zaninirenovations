@@ -30,9 +30,12 @@
           @error('name') <p class="admin-form-error">{{ $message }}</p> @enderror
         </div>
         <div class="admin-form-group">
-          <label for="cl-email-secondary">Secondary email</label>
-          <input class="admin-input" type="email" id="cl-email-secondary" name="email_secondary" value="{{ old('email_secondary', $client->email_secondary) }}" maxlength="255">
-          @error('email_secondary') <p class="admin-form-error">{{ $message }}</p> @enderror
+          <span class="admin-label-with-tip">
+            <label for="cl-contact-name">Contact person</label>
+            <x-admin.info-tip label="Contact person">Optional on site or day to day contact person when the client is a building, condo corporation, or company.</x-admin.info-tip>
+          </span>
+          <input @class(['admin-input', 'is-invalid' => $errors->has('contact_name')]) type="text" id="cl-contact-name" name="contact_name" value="{{ old('contact_name', $client->contact_name) }}" maxlength="255" placeholder="e.g. Property manager or superintendent">
+          @error('contact_name') <p class="admin-form-error">{{ $message }}</p> @enderror
         </div>
         <div class="admin-form-group">
           <label for="cl-email">Email</label>
@@ -41,11 +44,26 @@
         </div>
         <div class="admin-form-group">
           <label for="cl-phone">Phone</label>
-          <input @class(['admin-input', 'is-invalid' => $errors->has('email_secondary')]) type="text" id="cl-phone" name="phone"
+          <input @class(['admin-input', 'cp-phone-input', 'is-invalid' => $errors->has('phone')]) type="text" id="cl-phone" name="phone"
                  value="{{ \App\Models\ClientProject::formatPhone(old('phone', $client->phone)) }}"
-                 class="cp-phone-input @error('phone') is-invalid @enderror"
                  inputmode="tel" autocomplete="tel" maxlength="14" placeholder="(xxx) xxx-xxxx">
           @error('phone') <p class="admin-form-error">{{ $message }}</p> @enderror
+        </div>
+        <div class="admin-form-group">
+          <span class="admin-label-with-tip">
+            <label for="cl-email-secondary">Secondary email</label>
+            <x-admin.info-tip label="Secondary email">Optional — CC'd on every client email.</x-admin.info-tip>
+          </span>
+          <input @class(['admin-input', 'is-invalid' => $errors->has('email_secondary')]) type="email" id="cl-email-secondary" name="email_secondary" value="{{ old('email_secondary', $client->email_secondary) }}" maxlength="255">
+          @error('email_secondary') <p class="admin-form-error">{{ $message }}</p> @enderror
+        </div>
+        <div class="admin-form-group">
+          <span class="admin-label-with-tip">
+            <label for="cl-billing-email">Billing email</label>
+            <x-admin.info-tip label="Billing email">Optional. When filled, all invoices, receipts, refund receipts, and payment reminders are sent only to this email instead of Email and Secondary email.</x-admin.info-tip>
+          </span>
+          <input @class(['admin-input', 'is-invalid' => $errors->has('billing_email')]) type="email" id="cl-billing-email" name="billing_email" value="{{ old('billing_email', $client->billing_email) }}" maxlength="255" placeholder="billing@company.com">
+          @error('billing_email') <p class="admin-form-error">{{ $message }}</p> @enderror
         </div>
       </div>
 

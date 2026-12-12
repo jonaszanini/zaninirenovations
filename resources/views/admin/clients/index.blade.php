@@ -75,6 +75,9 @@
                   'url' => route('admin.clients.show', $client),
                   'title' => 'View client',
                 ])</strong>
+                @if (filled($client->contact_name))
+                  <div class="cl-client-contact-sub" style="margin-top:2px;font-size:12.5px;color:#64748b;">Contact: {{ $client->contact_name }}</div>
+                @endif
                 @if ($client->tags->isNotEmpty())
                   <div class="cl-tag-picker" style="margin-top:4px;">
                     @foreach ($client->tags as $tag)
@@ -99,7 +102,14 @@
                       'copyLabel' => 'Copy secondary email',
                     ])
                   @endif
-                  @if (! $client->email && ! $client->email_secondary)
+                  @if ($client->billing_email)
+                    @include('admin.partials.copy_value', [
+                      'value' => $client->billing_email,
+                      'href' => 'mailto:'.$client->billing_email,
+                      'copyLabel' => 'Copy billing email',
+                    ])
+                  @endif
+                  @if (! $client->email && ! $client->email_secondary && ! $client->billing_email)
                     —
                   @endif
                 </span>

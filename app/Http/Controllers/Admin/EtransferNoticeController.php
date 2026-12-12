@@ -176,7 +176,9 @@ class EtransferNoticeController extends Controller
                     $invoice->invoice_number,
                     $project?->name,
                     $project?->client_name,
+                    $project?->client_contact_name,
                     $project?->client_email,
+                    $project?->client_billing_email,
                 ])));
 
                 return str_contains($hay, $needle);

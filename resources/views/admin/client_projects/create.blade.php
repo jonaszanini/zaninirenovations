@@ -98,24 +98,29 @@
 
           @include('admin.client_projects._client_directory_sync')
 
-          <div class="admin-form-group">
-            <label for="cp-client-name">Client name <span class="cp-required">*</span></label>
-            {{-- No HTML required: a directory client_id is enough (server hydrates name).
-                 Browser required blocked Create even when a client was selected. --}}
-            <input type="text" id="cp-client-name" name="client_name" value="{{ old('client_name') }}" maxlength="255"
-                   data-cp-client-name
-                   @class(['admin-input', 'is-invalid' => $errors->has('client_name')])>
-            @error('client_name') <p class="admin-form-error">{{ $message }}</p> @enderror
-          </div>
-
-          <div class="admin-form-grid-2">
-            <div class="admin-form-group">
-              <label for="cp-client-email">Email</label>
-              <input type="email" id="cp-client-email" name="client_email" value="{{ old('client_email') }}" maxlength="255"
-                     @class(['admin-input', 'is-invalid' => $errors->has('client_email')])>
-              @error('client_email') <p class="admin-form-error">{{ $message }}</p> @enderror
+          <div class="cp-edit-grid-client">
+            <div class="admin-form-group cp-edit-span-5">
+              <label for="cp-client-name">Client name <span class="cp-required">*</span></label>
+              {{-- No HTML required: a directory client_id is enough (server hydrates name).
+                   Browser required blocked Create even when a client was selected. --}}
+              <input type="text" id="cp-client-name" name="client_name" value="{{ old('client_name') }}" maxlength="255"
+                     data-cp-client-name
+                     @class(['admin-input', 'is-invalid' => $errors->has('client_name')])>
+              @error('client_name') <p class="admin-form-error">{{ $message }}</p> @enderror
             </div>
-            <div class="admin-form-group">
+
+            <div class="admin-form-group cp-edit-span-4">
+              <span class="admin-label-with-tip">
+                <label for="cp-client-contact-name">Contact person</label>
+                <x-admin.info-tip label="Contact person">Optional on site or day to day contact person when the client is a building, condo corporation, or company.</x-admin.info-tip>
+              </span>
+              <input type="text" id="cp-client-contact-name" name="client_contact_name" value="{{ old('client_contact_name') }}" maxlength="255"
+                     placeholder="e.g. Property manager or superintendent"
+                     @class(['admin-input', 'is-invalid' => $errors->has('client_contact_name')])>
+              @error('client_contact_name') <p class="admin-form-error">{{ $message }}</p> @enderror
+            </div>
+
+            <div class="admin-form-group cp-edit-span-3">
               <label for="cp-client-phone">Phone number</label>
               <input type="text"
                      id="cp-client-phone"
@@ -128,9 +133,56 @@
                      value="{{ \App\Models\ClientProject::formatPhone(old('client_phone')) }}">
               @error('client_phone') <p class="admin-form-error">{{ $message }}</p> @enderror
             </div>
+
+            <div class="admin-form-group cp-edit-span-4">
+              <label for="cp-client-email">Email</label>
+              <input type="email" id="cp-client-email" name="client_email" value="{{ old('client_email') }}" maxlength="255"
+                     @class(['admin-input', 'is-invalid' => $errors->has('client_email')])>
+              @error('client_email') <p class="admin-form-error">{{ $message }}</p> @enderror
+            </div>
+
+            <div class="admin-form-group cp-edit-span-4">
+              <span class="admin-label-with-tip">
+                <label for="cp-client-email-secondary">Secondary email</label>
+                <x-admin.info-tip label="Secondary email">Optional — CC'd on every client email.</x-admin.info-tip>
+              </span>
+              <input type="email" id="cp-client-email-secondary" name="client_email_secondary"
+                     value="{{ old('client_email_secondary') }}" maxlength="255"
+                     placeholder="spouse@example.com"
+                     @class(['admin-input', 'is-invalid' => $errors->has('client_email_secondary')])>
+              @error('client_email_secondary') <p class="admin-form-error">{{ $message }}</p> @enderror
+            </div>
+
+            <div class="admin-form-group cp-edit-span-4">
+              <span class="admin-label-with-tip">
+                <label for="cp-client-billing-email">Billing email</label>
+                <x-admin.info-tip label="Billing email">Optional. When filled, all invoices, receipts, refund receipts, and payment reminders are sent only to this email instead of Email and Secondary email.</x-admin.info-tip>
+              </span>
+              <input type="email" id="cp-client-billing-email" name="client_billing_email"
+                     value="{{ old('client_billing_email') }}" maxlength="255"
+                     placeholder="billing@company.com"
+                     @class(['admin-input', 'is-invalid' => $errors->has('client_billing_email')])>
+              @error('client_billing_email') <p class="admin-form-error">{{ $message }}</p> @enderror
+            </div>
+
+            <div class="cp-edit-span-12 cp-edit-address-col">
+              @include('admin.partials.places_address_field', [
+                'inputId' => 'cp-client-address',
+                'addressName' => 'client_address',
+                'label' => 'Service address',
+                'value' => old('client_address'),
+                'placeIdName' => 'client_address_place_id',
+                'placeIdValue' => old('client_address_place_id'),
+                'latName' => 'client_address_latitude',
+                'latValue' => old('client_address_latitude'),
+                'lngName' => 'client_address_longitude',
+                'lngValue' => old('client_address_longitude'),
+                'directoryHintId' => 'cp-client-address-directory-hint',
+              ])
+            </div>
           </div>
 
-          <div class="admin-form-group cp-send-client-email-row">
+          <div class="admin-form-group cp-send-client-email-row" style="margin-top:10px;">
             <label class="admin-checkbox" for="cp-send-client-email">
               <input type="hidden" name="send_client_email" value="0">
               <input type="checkbox"
@@ -143,32 +195,6 @@
               <span class="admin-checkbox__text">Send automated &ldquo;quote request received&rdquo; email to the client</span>
             </label>
           </div>
-
-          <div class="admin-form-group">
-            <span class="admin-label-with-tip">
-              <label for="cp-client-email-secondary">Secondary email</label>
-              <x-admin.info-tip label="Secondary email">Optional — CC'd on every client email.</x-admin.info-tip>
-            </span>
-            <input type="email" id="cp-client-email-secondary" name="client_email_secondary"
-                   value="{{ old('client_email_secondary') }}" maxlength="255"
-                   placeholder="spouse@example.com"
-                   @class(['admin-input', 'is-invalid' => $errors->has('client_email_secondary')])>
-            @error('client_email_secondary') <p class="admin-form-error">{{ $message }}</p> @enderror
-          </div>
-
-          @include('admin.partials.places_address_field', [
-            'inputId' => 'cp-client-address',
-            'addressName' => 'client_address',
-            'label' => 'Service address',
-            'value' => old('client_address'),
-            'placeIdName' => 'client_address_place_id',
-            'placeIdValue' => old('client_address_place_id'),
-            'latName' => 'client_address_latitude',
-            'latValue' => old('client_address_latitude'),
-            'lngName' => 'client_address_longitude',
-            'lngValue' => old('client_address_longitude'),
-            'directoryHintId' => 'cp-client-address-directory-hint',
-          ])
 
           <div class="admin-form-section" style="margin-top:1rem;padding-top:1rem;border-top:1px dashed #e5e7eb;">
             <h3 style="font-size:1rem;" class="cp-label-with-hint">
