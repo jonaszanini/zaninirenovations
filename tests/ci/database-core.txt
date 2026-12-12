@@ -39,3 +39,4 @@ tests/Feature/Quotations/PdfFoldVersionLinkTest.php
 tests/Unit/Services/SharedWorkCatalogTest.php
 tests/Unit/Models/ClientProjectQuotationPdfFoldV1IdentityTest.php
 tests/Unit/Models/ClientProjectQuotationPdfFoldV2SqLinkedIdentityTest.php
+tests/Feature/Admin/ClientProjectContactAndBillingEmailTest.php

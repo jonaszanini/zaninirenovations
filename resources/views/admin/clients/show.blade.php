@@ -26,6 +26,10 @@
         <dd>{{ $client->name }}</dd>
       </div>
       <div class="cl-show-field">
+        <dt>Contact person</dt>
+        <dd>{{ $client->contact_name }}</dd>
+      </div>
+      <div class="cl-show-field">
         <dt>Email</dt>
         <dd>
           @if ($client->email)
@@ -45,6 +49,18 @@
               'value' => $client->email_secondary,
               'href' => 'mailto:'.$client->email_secondary,
               'copyLabel' => 'Copy secondary email',
+            ])
+          @endif
+        </dd>
+      </div>
+      <div class="cl-show-field">
+        <dt>Billing email</dt>
+        <dd>
+          @if ($client->billing_email)
+            @include('admin.partials.copy_value', [
+              'value' => $client->billing_email,
+              'href' => 'mailto:'.$client->billing_email,
+              'copyLabel' => 'Copy billing email',
             ])
           @endif
         </dd>

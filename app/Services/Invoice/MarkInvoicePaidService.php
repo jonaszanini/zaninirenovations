@@ -129,15 +129,16 @@ class MarkInvoicePaidService
         $emailSent = false;
         $smsSent = false;
 
-        if ($sendEmail && filled(trim((string) $project->client_email))) {
-            $cc = $project->secondaryClientEmail();
+        $to = $project->billingEmailTo();
+        if ($sendEmail && $to !== null) {
+            $cc = $project->billingEmailCc();
             $receiptSubject = "Receipt — invoice {$invoice->invoice_number} paid";
             $receiptDescription = "Receipt for invoice {$invoice->invoice_number} — paid "
                 .ClientProject::formatMoney((float) $invoice->paid_amount)
                 .' on '.Carbon::parse($invoice->paid_at)->format('M j, Y');
 
             try {
-                $mailer = Mail::to($project->client_email);
+                $mailer = Mail::to($to);
                 if ($cc) {
                     $mailer->cc($cc);
                 }
@@ -152,7 +153,7 @@ class MarkInvoicePaidService
                 app(ClientCommunicationLogger::class)->logEmail(
                     $project,
                     ClientCommunicationLog::REASON_RECEIPT_SENT,
-                    $project->client_email,
+                    $to,
                     $cc,
                     $receiptSubject,
                     $receiptDescription,
@@ -167,7 +168,7 @@ class MarkInvoicePaidService
                 app(ClientCommunicationLogger::class)->logEmail(
                     $project,
                     ClientCommunicationLog::REASON_RECEIPT_SENT,
-                    $project->client_email,
+                    $to,
                     $cc,
                     $receiptSubject,
                     $receiptDescription,
@@ -184,7 +185,7 @@ class MarkInvoicePaidService
 
         $deliveryParts = [];
         if ($emailSent) {
-            $deliveryParts[] = 'receipt emailed to '.$project->clientEmailRecipientsLabel();
+            $deliveryParts[] = 'receipt emailed to '.$project->billingEmailRecipientsLabel();
         }
         if ($smsSent) {
             $deliveryParts[] = 'receipt SMS sent to client';
@@ -213,7 +214,7 @@ class MarkInvoicePaidService
         if ($emailSent && $smsSent) {
             $flash = 'Invoice marked paid. Receipt emailed and SMS sent to the client.';
         } elseif ($emailSent) {
-            $flash = "Invoice marked paid. Receipt emailed to {$project->clientEmailRecipientsLabel()}.";
+            $flash = "Invoice marked paid. Receipt emailed to {$project->billingEmailRecipientsLabel()}.";
         } elseif ($smsSent) {
             $flash = 'Invoice marked paid. Receipt SMS sent to the client.';
         } elseif ($sendEmail || $sendSms) {

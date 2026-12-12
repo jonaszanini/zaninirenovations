@@ -32,7 +32,7 @@
       }
 
       $contactBlockersForEmail = [];
-      if (blank(trim((string) $project->client_email))) {
+      if (! $project->hasBillingEmailChannel()) {
           $contactBlockersForEmail[] = "Add the client's email address.";
       }
 

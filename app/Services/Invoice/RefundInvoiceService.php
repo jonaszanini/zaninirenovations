@@ -128,7 +128,7 @@ class RefundInvoiceService
         }
 
         if ($emailSent) {
-            $flash .= ' Refund receipt emailed to '.$project->clientEmailRecipientsLabel().'.';
+            $flash .= ' Refund receipt emailed to '.$project->billingEmailRecipientsLabel().'.';
         } elseif ($sendEmail) {
             $flash .= ' Refund receipt email was requested but could not be sent — check the client email and the communication log.';
         }
@@ -155,7 +155,8 @@ class RefundInvoiceService
 
     protected function emailRefundReceipt(ClientProject $project, ClientProjectInvoice $invoice, float $amount): bool
     {
-        if (blank(trim((string) $project->client_email))) {
+        $to = $project->billingEmailTo();
+        if ($to === null) {
             return false;
         }
 
@@ -164,14 +165,14 @@ class RefundInvoiceService
             ? $disk->get($invoice->refund_pdf_path)
             : $this->pdfService->renderRefundPdf($project, $invoice)->output();
 
-        $cc = $project->secondaryClientEmail();
+        $cc = $project->billingEmailCc();
         $subject = "Refund — invoice {$invoice->invoice_number}";
         $description = "Refund receipt for invoice {$invoice->invoice_number} — "
             .ClientProject::formatMoney($amount)
             .' on '.Carbon::parse($invoice->refunded_at)->format('M j, Y');
 
         try {
-            $mailer = Mail::to($project->client_email);
+            $mailer = Mail::to($to);
             if ($cc) {
                 $mailer->cc($cc);
             }
@@ -186,7 +187,7 @@ class RefundInvoiceService
             app(ClientCommunicationLogger::class)->logEmail(
                 $project,
                 ClientCommunicationLog::REASON_REFUND_SENT,
-                $project->client_email,
+                $to,
                 $cc,
                 $subject,
                 $description,
@@ -203,7 +204,7 @@ class RefundInvoiceService
             app(ClientCommunicationLogger::class)->logEmail(
                 $project,
                 ClientCommunicationLog::REASON_REFUND_SENT,
-                $project->client_email,
+                $to,
                 $cc,
                 $subject,
                 $description,

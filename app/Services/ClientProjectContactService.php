@@ -233,8 +233,10 @@ class ClientProjectContactService
 
         $client = Client::create([
             'name' => $name,
+            'contact_name' => filled($data['client_contact_name'] ?? null) ? $data['client_contact_name'] : null,
             'email' => filled($data['client_email'] ?? null) ? $data['client_email'] : null,
             'email_secondary' => filled($data['client_email_secondary'] ?? null) ? $data['client_email_secondary'] : null,
+            'billing_email' => filled($data['client_billing_email'] ?? null) ? $data['client_billing_email'] : null,
             'phone' => filled($data['client_phone'] ?? null) ? $data['client_phone'] : null,
             'address' => filled($data['client_address'] ?? null) ? $data['client_address'] : null,
             'address_place_id' => filled($data['client_address_place_id'] ?? null) ? $data['client_address_place_id'] : null,
@@ -277,8 +279,10 @@ class ClientProjectContactService
 
         $client->update([
             'name' => $name,
+            'contact_name' => filled($data['client_contact_name'] ?? null) ? $data['client_contact_name'] : null,
             'email' => filled($data['client_email'] ?? null) ? $data['client_email'] : null,
             'email_secondary' => filled($data['client_email_secondary'] ?? null) ? $data['client_email_secondary'] : null,
+            'billing_email' => filled($data['client_billing_email'] ?? null) ? $data['client_billing_email'] : null,
             'phone' => filled($data['client_phone'] ?? null) ? $data['client_phone'] : null,
             'address' => $address,
             'address_place_id' => $placeId,

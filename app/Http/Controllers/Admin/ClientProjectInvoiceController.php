@@ -476,7 +476,7 @@ class ClientProjectInvoiceController extends Controller
                 ->with('error', 'Please set a due date before sending the invoice.');
         }
 
-        if (blank(trim((string) $client_project->client_email))) {
+        if (! $client_project->hasBillingEmailChannel()) {
             return back()->with('error', "Cannot email the invoice, add the client's email address first.");
         }
 
@@ -503,7 +503,8 @@ class ClientProjectInvoiceController extends Controller
 
         $filename = $this->pdfService->invoicePdfFilename($client_project, $invoice);
 
-        $cc = $client_project->secondaryClientEmail();
+        $to = (string) $client_project->billingEmailTo();
+        $cc = $client_project->billingEmailCc();
         $invoiceSubject = "Invoice {$invoice->invoice_number} from Zanini Renovations";
         $invoiceDescription = "Invoice {$invoice->invoice_number} ({$invoice->installmentTitle()}) v{$invoice->version}, total "
             .ClientProject::formatMoney((float) $invoice->total)
@@ -515,7 +516,7 @@ class ClientProjectInvoiceController extends Controller
         }
 
         try {
-            $mailer = Mail::to($client_project->client_email);
+            $mailer = Mail::to($to);
             if ($cc) {
                 $mailer->cc($cc);
             }
@@ -530,7 +531,7 @@ class ClientProjectInvoiceController extends Controller
             app(ClientCommunicationLogger::class)->logEmail(
                 $client_project,
                 ClientCommunicationLog::REASON_INVOICE_SENT,
-                $client_project->client_email,
+                $to,
                 $cc,
                 $invoiceSubject,
                 $invoiceDescription,
@@ -545,7 +546,7 @@ class ClientProjectInvoiceController extends Controller
             app(ClientCommunicationLogger::class)->logEmail(
                 $client_project,
                 ClientCommunicationLog::REASON_INVOICE_SENT,
-                $client_project->client_email,
+                $to,
                 $cc,
                 $invoiceSubject,
                 $invoiceDescription,
@@ -561,7 +562,7 @@ class ClientProjectInvoiceController extends Controller
         }
 
         $note = "Invoice {$invoice->invoice_number} ({$invoice->installmentTitle()}) "
-            ."emailed to {$client_project->clientEmailRecipientsLabel()} (v{$invoice->version}).";
+            ."emailed to {$client_project->billingEmailRecipientsLabel()} (v{$invoice->version}).";
 
         try {
             $statusService->recordEvent($client_project, $note);
@@ -576,7 +577,7 @@ class ClientProjectInvoiceController extends Controller
         return redirect()
             ->route('admin.client-projects.show', $client_project)
             ->withFragment('invoice')
-            ->with('success', "Invoice {$invoice->invoice_number} emailed to {$client_project->clientEmailRecipientsLabel()} (v{$invoice->version}).");
+            ->with('success', "Invoice {$invoice->invoice_number} emailed to {$client_project->billingEmailRecipientsLabel()} (v{$invoice->version}).");
     }
 
     /**

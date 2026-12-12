@@ -52,8 +52,8 @@ class SendPastDueInvoiceReminders extends Command
             $label = "  #{$invoice->id} {$invoice->invoice_number} — {$project->name} — due {$invoice->due_on?->toDateString()}";
 
             if ($this->option('dry-run')) {
-                $channel = filled(trim((string) $project->client_email))
-                    ? 'email → '.$project->clientEmailRecipientsLabel()
+                $channel = $project->hasBillingEmailChannel()
+                    ? 'email → '.$project->billingEmailRecipientsLabel()
                     : ($reminders->canDeliverSmsReminder($project)
                         ? 'SMS → '.$project->clientSmsRecipientsLabel()
                         : 'skipped (no email or SMS)');

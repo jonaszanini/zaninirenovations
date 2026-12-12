@@ -630,7 +630,7 @@
         <input type="hidden" name="return_fragment" id="cp-mark-paid-return-fragment" value="invoice">
         <div class="cp-modal-body">
           @php
-            $markPaidCanEmail = filled(trim((string) $project->client_email));
+            $markPaidCanEmail = $project->hasBillingEmailChannel();
             $markPaidCanSms = \App\Models\ClientProject::phoneDigitsForSms($project->client_phone) !== null
                 && app(\App\Services\MoceanSmsService::class)->isConfigured();
             $markPaidDefaultEmail = $markPaidCanEmail;
@@ -728,7 +728,7 @@
                        value="1"
                        @checked($markPaidDefaultEmail)>
                 <span class="admin-checkbox__mark" aria-hidden="true"></span>
-                <span class="admin-checkbox__text">Email receipt to {{ $project->clientEmailRecipientsLabel() }} now</span>
+                <span class="admin-checkbox__text">Email receipt to {{ $project->billingEmailRecipientsLabel() }} now</span>
               </label>
             @else
               <input type="hidden" name="also_email_receipt" value="0">
@@ -858,7 +858,7 @@
       @csrf
       <div class="cp-modal-body">
         @php
-          $refundCanEmail = filled(trim((string) $project->client_email));
+          $refundCanEmail = $project->hasBillingEmailChannel();
         @endphp
         <p class="admin-form-help" style="margin-top:0;">
           Return money already received on <strong id="cp-refund-invoice-label">this invoice</strong>.
@@ -917,7 +917,7 @@
                    value="1"
                    checked>
             <span class="admin-checkbox__mark" aria-hidden="true"></span>
-            <span class="admin-checkbox__text">Email refund receipt to {{ $project->clientEmailRecipientsLabel() }}</span>
+            <span class="admin-checkbox__text">Email refund receipt to {{ $project->billingEmailRecipientsLabel() }}</span>
           </label>
         @else
           <input type="hidden" name="also_email_refund" value="0">

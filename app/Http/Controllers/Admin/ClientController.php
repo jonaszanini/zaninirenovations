@@ -57,8 +57,10 @@ class ClientController extends Controller
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
+            'contact_name' => ['nullable', 'string', 'max:255'],
             'email' => ['nullable', 'email', 'max:255'],
             'email_secondary' => ['nullable', 'email', 'max:255', 'different:email'],
+            'billing_email' => ['nullable', 'email', 'max:255'],
             'phone' => ['nullable', 'digits:10'],
             'address' => ['nullable', 'string', 'max:500'],
             'address_place_id' => ['nullable', 'string', 'max:255'],
@@ -69,6 +71,7 @@ class ClientController extends Controller
             'tags.*' => ['integer', 'exists:client_tags,id'],
         ], [
             'email_secondary.different' => 'The secondary email must differ from the primary email.',
+            'billing_email.email' => 'Please enter a valid billing email address.',
         ]);
 
         if (! $request->boolean('confirm_duplicate')) {
@@ -112,8 +115,10 @@ class ClientController extends Controller
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
+            'contact_name' => ['nullable', 'string', 'max:255'],
             'email' => ['nullable', 'email', 'max:255'],
             'email_secondary' => ['nullable', 'email', 'max:255', 'different:email'],
+            'billing_email' => ['nullable', 'email', 'max:255'],
             'phone' => ['nullable', 'digits:10'],
             'address' => ['nullable', 'string', 'max:500'],
             'address_place_id' => ['nullable', 'string', 'max:255'],
@@ -124,6 +129,7 @@ class ClientController extends Controller
             'tags.*' => ['integer', 'exists:client_tags,id'],
         ], [
             'email_secondary.different' => 'The secondary email must differ from the primary email.',
+            'billing_email.email' => 'Please enter a valid billing email address.',
         ]);
 
         $tagIds = $data['tags'] ?? [];
@@ -168,7 +174,10 @@ class ClientController extends Controller
             ->when(strlen($q) >= 1, function ($query) use ($q) {
                 $query->where(function ($sub) use ($q) {
                     $sub->where('name', 'like', '%'.$q.'%')
+                        ->orWhere('contact_name', 'like', '%'.$q.'%')
                         ->orWhere('email', 'like', '%'.$q.'%')
+                        ->orWhere('email_secondary', 'like', '%'.$q.'%')
+                        ->orWhere('billing_email', 'like', '%'.$q.'%')
                         ->orWhere('phone', 'like', '%'.$q.'%')
                         ->orWhere('address', 'like', '%'.$q.'%');
                 });

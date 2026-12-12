@@ -33,6 +33,7 @@
   }
 
   $secondaryEmail = $project->secondaryClientEmail();
+  $billingEmail = $project->billingClientEmail();
   $formattedPhone = \App\Models\ClientProject::formatPhone($project->client_phone);
 
   // Travel row uses the exact same data source and calculation as Estimated travel cost.
@@ -99,6 +100,10 @@
       ])</dd>
     @endif
 
+    @if (filled(trim((string) $project->client_contact_name)))
+      <dt>Contact</dt><dd>{{ $project->client_contact_name }}</dd>
+    @endif
+
     @if (filled(trim((string) $project->client_email)))
       <dt>Email</dt><dd>@include('admin.partials.client_directory_link', [
         'project' => $project,
@@ -109,6 +114,10 @@
 
     @if (filled($secondaryEmail))
       <dt>Secondary email</dt><dd>{{ $secondaryEmail }}</dd>
+    @endif
+
+    @if (filled($billingEmail))
+      <dt>Billing email</dt><dd>{{ $billingEmail }}</dd>
     @endif
 
     <dt>Phone</dt><dd>{{ $formattedPhone ?: 'Not set' }}</dd>

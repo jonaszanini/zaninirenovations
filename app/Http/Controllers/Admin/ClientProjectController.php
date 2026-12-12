@@ -117,7 +117,10 @@ class ClientProjectController extends Controller
             $query->where(function ($sub) use ($q, $referenceId) {
                 $sub->where('name', 'like', "%{$q}%")
                     ->orWhere('client_name', 'like', "%{$q}%")
+                    ->orWhere('client_contact_name', 'like', "%{$q}%")
                     ->orWhere('client_email', 'like', "%{$q}%")
+                    ->orWhere('client_email_secondary', 'like', "%{$q}%")
+                    ->orWhere('client_billing_email', 'like', "%{$q}%")
                     ->orWhere('client_phone', 'like', "%{$q}%");
 
                 if ($referenceId !== null) {
@@ -225,8 +228,10 @@ class ClientProjectController extends Controller
                 'conversation_on' => ['nullable', Rule::in($contactedViaKeys)],
                 'client_id' => ['nullable', 'integer', 'exists:clients,id'],
                 'client_name' => ['required_without:client_id', 'nullable', 'string', 'max:255'],
+                'client_contact_name' => ['nullable', 'string', 'max:255'],
                 'client_email' => ['nullable', 'email', 'max:255'],
                 'client_email_secondary' => ['nullable', 'email', 'max:255', 'different:client_email'],
+                'client_billing_email' => ['nullable', 'email', 'max:255'],
                 'client_phone' => ['nullable', 'digits:10'],
                 'client_address' => ['nullable', 'string', 'max:500'],
                 'client_address_place_id' => ['nullable', 'string', 'max:255'],
@@ -288,7 +293,7 @@ class ClientProjectController extends Controller
 
         $contactService->applyForCreate($data, $syncDirectory);
 
-        foreach (['invoice_billing_name', 'invoice_billing_address', 'conversation_on'] as $k) {
+        foreach (['client_contact_name', 'client_billing_email', 'invoice_billing_name', 'invoice_billing_address', 'conversation_on'] as $k) {
             if (array_key_exists($k, $data) && $data[$k] === '') {
                 $data[$k] = null;
             }
@@ -567,8 +572,10 @@ class ClientProjectController extends Controller
             'conversation_on' => ['sometimes', 'nullable', Rule::in($contactedViaKeys)],
             'client_id' => ['sometimes', 'nullable', 'integer', 'exists:clients,id'],
             'client_name' => ['required_without:client_id', 'nullable', 'string', 'max:255'],
+            'client_contact_name' => ['nullable', 'string', 'max:255'],
             'client_email' => ['nullable', 'email', 'max:255'],
             'client_email_secondary' => ['nullable', 'email', 'max:255', 'different:client_email'],
+            'client_billing_email' => ['nullable', 'email', 'max:255'],
             'client_phone' => ['nullable', 'digits:10'],
             'client_address' => ['nullable', 'string', 'max:500'],
             'client_address_place_id' => ['nullable', 'string', 'max:255'],
@@ -597,8 +604,10 @@ class ClientProjectController extends Controller
             foreach (ClientProject::clientContactFieldKeys() as $key) {
                 $rules[$key] = ['sometimes', 'nullable', 'string', 'max:2000'];
             }
+            $rules['client_contact_name'] = ['sometimes', 'nullable', 'string', 'max:255'];
             $rules['client_email'] = ['sometimes', 'nullable', 'email', 'max:255'];
             $rules['client_email_secondary'] = ['sometimes', 'nullable', 'email', 'max:255'];
+            $rules['client_billing_email'] = ['sometimes', 'nullable', 'email', 'max:255'];
             $rules['client_phone'] = ['sometimes', 'nullable', 'digits:10'];
             $rules['client_address'] = ['sometimes', 'nullable', 'string', 'max:500'];
             $rules['client_address_latitude'] = ['sometimes', 'nullable', 'numeric', 'between:-90,90'];
@@ -633,7 +642,7 @@ class ClientProjectController extends Controller
         $nextStatus = array_key_exists('status', $data) ? $data['status'] : null;
         unset($data['status']);
 
-        foreach (['invoice_billing_name', 'invoice_billing_address', 'conversation_on'] as $k) {
+        foreach (['client_contact_name', 'client_billing_email', 'invoice_billing_name', 'invoice_billing_address', 'conversation_on'] as $k) {
             if (array_key_exists($k, $data) && $data[$k] === '') {
                 $data[$k] = null;
             }
@@ -889,6 +898,7 @@ class ClientProjectController extends Controller
             'client_email.email' => 'Please enter a valid email address.',
             'client_email_secondary.email' => 'Please enter a valid secondary email address.',
             'client_email_secondary.different' => 'The secondary email must be different from the primary email.',
+            'client_billing_email.email' => 'Please enter a valid billing email address.',
             'end_date.after_or_equal' => 'The end date must be the same day or after the start date. Fix the dates and try again.',
             'hourly_rate.required_if' => 'Hourly rate is required when billing type is "Hourly rate".',
             'hourly_rate.min' => 'Hourly rate must be at least $0.01.',
@@ -1387,11 +1397,17 @@ class ClientProjectController extends Controller
             return;
         }
 
+        if (! filled(trim((string) $request->input('client_contact_name', ''))) && filled($client->contact_name)) {
+            $merge['client_contact_name'] = $client->contact_name;
+        }
         if (! filled(trim((string) $request->input('client_email', ''))) && filled($client->email)) {
             $merge['client_email'] = $client->email;
         }
         if (! filled(trim((string) $request->input('client_email_secondary', ''))) && filled($client->email_secondary)) {
             $merge['client_email_secondary'] = $client->email_secondary;
+        }
+        if (! filled(trim((string) $request->input('client_billing_email', ''))) && filled($client->billing_email)) {
+            $merge['client_billing_email'] = $client->billing_email;
         }
         if (! filled(trim((string) $request->input('client_phone', ''))) && filled($client->phone)) {
             $merge['client_phone'] = $client->phone;

@@ -128,7 +128,11 @@ class EtransferInvoiceMatcher
                 $this->amountsMatch($amount, $outstanding)
                 || $this->matchesUnpaidInstallment($project, $invoice, $amount)
             );
-            $nameScore = $this->nameSimilarity($senderName, $clientName);
+            $contactName = trim((string) $project->client_contact_name);
+            $nameScore = max(
+                $this->nameSimilarity($senderName, $clientName),
+                $contactName !== '' ? $this->nameSimilarity($senderName, $contactName) : 0.0
+            );
             $sameClient = $nameScore >= self::NAME_SIMILARITY_THRESHOLD;
 
             $fullCited = $this->fullInvoiceNumberAppears((string) $invoice->invoice_number, $haystack);
@@ -762,12 +766,14 @@ class EtransferInvoiceMatcher
         $emails = [
             strtolower(trim((string) $project->client_email)),
             strtolower(trim((string) $project->client_email_secondary)),
+            strtolower(trim((string) $project->client_billing_email)),
         ];
 
         $client = $project->relationLoaded('client') ? $project->client : null;
         if ($client) {
             $emails[] = strtolower(trim((string) $client->email));
             $emails[] = strtolower(trim((string) $client->email_secondary));
+            $emails[] = strtolower(trim((string) $client->billing_email));
         }
 
         return array_values(array_filter($emails, fn (string $e) => $e !== '' && filter_var($e, FILTER_VALIDATE_EMAIL)));
