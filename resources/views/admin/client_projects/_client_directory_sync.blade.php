@@ -14,7 +14,7 @@
       'hiddenFallback' => true,
       'checked' => old('sync_client_directory', '1') !== '0',
       'label' => 'Update central client record when saving',
-      'info' => 'When checked, changes to the fields below are saved to the linked client in the Clients directory. Uncheck to keep this project’s contact details separate.',
+      'info' => 'When checked, changes to the fields below are saved to the linked client in the Clients directory and synced across its open projects (completed projects stay frozen). Uncheck to keep this project’s contact details separate.',
       'class' => 'cp-checkbox-row',
     ])
   </div>
