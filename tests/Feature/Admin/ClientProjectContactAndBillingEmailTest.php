@@ -15,7 +15,9 @@ use App\Models\EtransferNotice;
 use App\Services\ClientProjectStatusService;
 use App\Services\Etransfer\EtransferInvoiceMatcher;
 use App\Services\Invoice\InvoicePdfService;
+use App\Services\WebsiteLeadIntakeService;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Tests\IntegrationTestCase;
@@ -142,8 +144,8 @@ class ClientProjectContactAndBillingEmailTest extends IntegrationTestCase
             ->assertOk()
             ->assertSee('Maria Silva')
             ->assertSee('ap@ccc491.ca')
-            ->assertSee('<dt>Contact</dt><dd>Maria Silva</dd>', false)
-            ->assertSee('<dt>Billing email</dt><dd>ap@ccc491.ca</dd>', false);
+            ->assertSee('<dt>Contact person</dt><dd>Maria Silva</dd>', false)
+            ->assertSee('<dt>Billing email</dt><dd><a href="mailto:ap@ccc491.ca" class="admin-client-link">ap@ccc491.ca</a></dd>', false);
 
         // Update with sync_client_directory=0 keeps change project-only.
         $this->put(route('admin.client-projects.update', $project), [
@@ -236,8 +238,295 @@ class ClientProjectContactAndBillingEmailTest extends IntegrationTestCase
 
         $this->get(route('admin.client-projects.show', $activeProject))
             ->assertOk()
-            ->assertDontSee('<dt>Contact</dt>', false)
+            ->assertDontSee('<dt>Contact person</dt>', false)
             ->assertDontSee('<dt>Billing email</dt>', false);
+    }
+
+    public function test_saving_project_with_directory_sync_updates_open_sibling_projects_only(): void
+    {
+        Mail::fake();
+        $this->actingAsAdmin();
+
+        $client = Client::query()->create([
+            'name' => 'CCC491',
+            'email' => 'ccc491@condogroup.ca',
+        ]);
+
+        $projectA = ClientProject::factory()->create([
+            'name' => 'Winter Entrance Cover',
+            'client_id' => $client->id,
+            'client_name' => 'CCC491',
+            'client_email' => 'ccc491@condogroup.ca',
+            'status' => ClientProject::STATUS_IN_PROGRESS,
+        ]);
+
+        $projectB = ClientProject::factory()->create([
+            'name' => 'Drywall Repair',
+            'client_id' => $client->id,
+            'client_name' => 'CCC491',
+            'client_contact_name' => null,
+            'client_email' => 'ccc491@condogroup.ca',
+            'client_billing_email' => null,
+            'client_phone' => null,
+            'client_address' => '1025 Grenon Ave, Ottawa, ON',
+            'status' => ClientProject::STATUS_SCHEDULED,
+        ]);
+
+        $projectC = ClientProject::factory()->create([
+            'name' => 'Completed Lobby Door',
+            'client_id' => $client->id,
+            'client_name' => 'CCC491',
+            'client_contact_name' => 'Old Superintendent',
+            'client_email' => 'ccc491@condogroup.ca',
+            'client_billing_email' => 'old-ap@condoworks.co',
+            'client_phone' => '6135550101',
+            'status' => ClientProject::STATUS_IN_PROGRESS,
+        ]);
+        $projectC = app(ClientProjectStatusService::class)->transition(
+            $projectC,
+            ClientProject::STATUS_COMPLETED
+        );
+
+        $projectD = ClientProject::factory()->create([
+            'name' => 'Cancelled Patio Repair',
+            'client_id' => $client->id,
+            'client_name' => 'CCC491',
+            'client_contact_name' => null,
+            'client_billing_email' => null,
+            'status' => ClientProject::STATUS_CANCELLED,
+        ]);
+
+        $this->put(route('admin.client-projects.update', $projectA), [
+            'name' => $projectA->name,
+            'contacted_via' => ClientProject::CONTACTED_VIA_EMAIL,
+            'client_id' => $client->id,
+            'client_name' => 'CCC491',
+            'client_contact_name' => 'Kelly Fachini',
+            'client_email' => 'ccc491@condogroup.ca',
+            'client_billing_email' => 'ap@condoworks.co',
+            'client_phone' => '(613) 555-0144',
+            'client_address' => '200 Other St, Ottawa, ON',
+            'billing_type' => ClientProject::BILLING_FIXED,
+            'sync_client_directory' => '1',
+        ])->assertSessionHasNoErrors();
+
+        $client->refresh();
+        $projectB->refresh();
+        $projectC->refresh();
+        $projectD->refresh();
+
+        $this->assertSame('Kelly Fachini', $client->contact_name);
+        $this->assertSame('ap@condoworks.co', $client->billing_email);
+        $this->assertSame('6135550144', $client->phone);
+
+        $this->assertSame('Kelly Fachini', $projectB->client_contact_name);
+        $this->assertSame('ap@condoworks.co', $projectB->client_billing_email);
+        $this->assertSame('6135550144', $projectB->client_phone);
+        $this->assertSame('1025 Grenon Ave, Ottawa, ON', $projectB->client_address);
+
+        $this->get(route('admin.client-projects.show', $projectB))
+            ->assertOk()
+            ->assertSee('<dt>Contact person</dt><dd>Kelly Fachini</dd>', false)
+            ->assertSee('<dt>Billing email</dt><dd><a href="mailto:ap@condoworks.co" class="admin-client-link">ap@condoworks.co</a></dd>', false);
+
+        $this->assertSame('Old Superintendent', $projectC->client_contact_name);
+        $this->assertSame('old-ap@condoworks.co', $projectC->client_billing_email);
+        $this->assertSame('6135550101', $projectC->client_phone);
+
+        $this->assertNull($projectD->getRawOriginal('client_contact_name'));
+        $this->assertNull($projectD->getRawOriginal('client_billing_email'));
+    }
+
+    public function test_updating_client_directory_syncs_and_clears_linked_open_projects_without_touching_closed_or_existing_addresses(): void
+    {
+        Mail::fake();
+        $this->actingAsAdmin();
+
+        $client = Client::query()->create([
+            'name' => 'CCC491',
+            'contact_name' => 'Initial Contact',
+            'email' => 'ccc491@condogroup.ca',
+            'billing_email' => 'initial-ap@condoworks.co',
+            'phone' => '6135550100',
+            'address' => '500 Directory Ave, Ottawa, ON',
+        ]);
+
+        $openWithAddress = ClientProject::factory()->create([
+            'name' => 'Drywall Repair',
+            'client_id' => $client->id,
+            'client_name' => 'CCC491',
+            'client_email' => 'ccc491@condogroup.ca',
+            'client_address' => '1025 Grenon Ave, Ottawa, ON',
+            'status' => ClientProject::STATUS_SCHEDULED,
+        ]);
+
+        $openBlankAddress = ClientProject::factory()->create([
+            'name' => 'Door Closer',
+            'client_id' => $client->id,
+            'client_name' => 'CCC491',
+            'client_email' => 'ccc491@condogroup.ca',
+            'client_address' => null,
+            'status' => ClientProject::STATUS_IN_PROGRESS,
+        ]);
+
+        $completedProject = ClientProject::factory()->create([
+            'name' => 'Completed Job',
+            'client_id' => $client->id,
+            'client_name' => 'CCC491',
+            'client_contact_name' => 'Frozen Contact',
+            'client_billing_email' => 'frozen-ap@condoworks.co',
+            'status' => ClientProject::STATUS_IN_PROGRESS,
+        ]);
+        $completedProject = app(ClientProjectStatusService::class)->transition(
+            $completedProject,
+            ClientProject::STATUS_COMPLETED
+        );
+
+        $cancelledProject = ClientProject::factory()->create([
+            'name' => 'Cancelled Job',
+            'client_id' => $client->id,
+            'client_name' => 'CCC491',
+            'client_contact_name' => 'Cancelled Contact',
+            'client_billing_email' => 'cancelled-ap@condoworks.co',
+            'status' => ClientProject::STATUS_CANCELLED,
+        ]);
+
+        $this->put(route('admin.clients.update', $client), [
+            'name' => 'CCC491',
+            'contact_name' => 'Kelly Fachini',
+            'email' => 'ccc491@condogroup.ca',
+            'email_secondary' => 'board@condogroup.ca',
+            'billing_email' => 'new-ap@condoworks.co',
+            'phone' => '(613) 555-0199',
+            'address' => '500 Directory Ave, Ottawa, ON',
+        ])->assertSessionHasNoErrors()
+            ->assertRedirect(route('admin.clients.edit', $client));
+
+        $openWithAddress->refresh();
+        $openBlankAddress->refresh();
+        $completedProject->refresh();
+        $cancelledProject->refresh();
+
+        $this->assertSame('Kelly Fachini', $openWithAddress->client_contact_name);
+        $this->assertSame('new-ap@condoworks.co', $openWithAddress->client_billing_email);
+        $this->assertSame('board@condogroup.ca', $openWithAddress->client_email_secondary);
+        $this->assertSame('6135550199', $openWithAddress->client_phone);
+        $this->assertSame('1025 Grenon Ave, Ottawa, ON', $openWithAddress->client_address);
+
+        $this->assertSame('Kelly Fachini', $openBlankAddress->client_contact_name);
+        $this->assertSame('new-ap@condoworks.co', $openBlankAddress->client_billing_email);
+        $this->assertSame('500 Directory Ave, Ottawa, ON', $openBlankAddress->client_address);
+
+        $this->assertSame('Frozen Contact', $completedProject->client_contact_name);
+        $this->assertSame('frozen-ap@condoworks.co', $completedProject->client_billing_email);
+        $this->assertSame('Cancelled Contact', $cancelledProject->client_contact_name);
+        $this->assertSame('cancelled-ap@condoworks.co', $cancelledProject->client_billing_email);
+
+        // Clearing Contact person and Billing email on Client hides them in Overview Details.
+        $this->put(route('admin.clients.update', $client), [
+            'name' => 'CCC491',
+            'contact_name' => '',
+            'email' => 'ccc491@condogroup.ca',
+            'email_secondary' => '',
+            'billing_email' => '',
+            'phone' => '(613) 555-0199',
+            'address' => '',
+        ])->assertSessionHasNoErrors();
+
+        $openWithAddress->refresh();
+        $this->assertNull($openWithAddress->getRawOriginal('client_contact_name'));
+        $this->assertNull($openWithAddress->getRawOriginal('client_billing_email'));
+        $this->assertSame('1025 Grenon Ave, Ottawa, ON', $openWithAddress->client_address);
+
+        $this->get(route('admin.client-projects.show', $openWithAddress))
+            ->assertOk()
+            ->assertDontSee('<dt>Contact person</dt>', false)
+            ->assertDontSee('<dt>Billing email</dt>', false);
+    }
+
+    public function test_website_lead_for_existing_directory_client_hydrates_contact_person_billing_email_and_phone(): void
+    {
+        $client = Client::query()->create([
+            'name' => 'CCC491',
+            'contact_name' => 'Kelly Fachini',
+            'email' => 'ccc491@condogroup.ca',
+            'email_secondary' => 'board@condogroup.ca',
+            'billing_email' => 'ap@condoworks.co',
+            'phone' => '6135550191',
+        ]);
+
+        $lead = app(WebsiteLeadIntakeService::class)->createLeadFromSubmission([
+            'user_name' => 'CCC491',
+            'user_email' => 'ccc491@condogroup.ca',
+            'email_subject' => 'Lobby trim repair',
+            'email_message' => 'Please quote trim repair near the main lobby.',
+        ]);
+
+        $this->assertNotNull($lead);
+        $this->assertSame($client->id, (int) $lead->client_id);
+        $this->assertSame('Kelly Fachini', $lead->client_contact_name);
+        $this->assertSame('ap@condoworks.co', $lead->client_billing_email);
+        $this->assertSame('board@condogroup.ca', $lead->client_email_secondary);
+        $this->assertSame('6135550191', $lead->client_phone);
+
+        $client->refresh();
+        $this->assertSame('Kelly Fachini', $client->contact_name);
+        $this->assertSame('ap@condoworks.co', $client->billing_email);
+        $this->assertSame('6135550191', $client->phone);
+    }
+
+    public function test_backfill_migration_populates_open_projects_without_touching_completed_or_address_or_updated_at(): void
+    {
+        $client = Client::query()->create([
+            'name' => 'CCC491',
+            'contact_name' => 'Kelly Fachini',
+            'email' => 'ccc491@condogroup.ca',
+            'billing_email' => 'ap@condoworks.co',
+            'phone' => '1647466969',
+        ]);
+
+        $originalUpdatedAt = '2026-12-08 09:17:00';
+
+        $openProject = ClientProject::factory()->create([
+            'name' => 'CCC491 — Drywall repair',
+            'client_id' => $client->id,
+            'client_name' => 'CCC491',
+            'client_contact_name' => null,
+            'client_email' => 'ccc491@condogroup.ca',
+            'client_billing_email' => null,
+            'client_phone' => null,
+            'client_address' => '1025 Grenon Ave, Ottawa, ON K2B 8S5',
+            'status' => ClientProject::STATUS_SCHEDULED,
+        ]);
+        DB::table('client_projects')
+            ->where('id', $openProject->id)
+            ->update(['updated_at' => $originalUpdatedAt]);
+
+        $completedProject = ClientProject::factory()->create([
+            'name' => 'CCC491 — Past Work',
+            'client_id' => $client->id,
+            'client_name' => 'CCC491',
+            'client_contact_name' => null,
+            'client_email' => 'ccc491@condogroup.ca',
+            'client_billing_email' => null,
+            'client_phone' => null,
+            'status' => ClientProject::STATUS_COMPLETED,
+        ]);
+
+        $migration = include database_path('migrations/2026_12_13_020000_backfill_open_projects_contact_from_clients_directory.php');
+        $migration->up();
+
+        $openRow = DB::table('client_projects')->where('id', $openProject->id)->first();
+        $this->assertSame('Kelly Fachini', $openRow->client_contact_name);
+        $this->assertSame('ap@condoworks.co', $openRow->client_billing_email);
+        $this->assertSame('1647466969', $openRow->client_phone);
+        $this->assertSame('1025 Grenon Ave, Ottawa, ON K2B 8S5', $openRow->client_address);
+        $this->assertSame($originalUpdatedAt, (string) $openRow->updated_at);
+
+        $completedRow = DB::table('client_projects')->where('id', $completedProject->id)->first();
+        $this->assertNull($completedRow->client_contact_name);
+        $this->assertNull($completedRow->client_billing_email);
+        $this->assertNull($completedRow->client_phone);
     }
 
     public function test_project_list_global_search_and_etransfer_matcher_use_contact_person_and_billing_email(): void

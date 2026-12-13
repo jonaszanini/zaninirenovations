@@ -6,8 +6,8 @@ use App\Models\Client;
 use App\Models\ClientProject;
 
 /**
- * Links projects to the clients directory, keeps directory rows in sync from
- * project forms, and captures frozen client snapshots when a project completes.
+ * Links projects to the clients directory, keeps directory rows and open
+ * sibling projects in sync, and captures frozen client snapshots on completion.
  */
 class ClientProjectContactService
 {
@@ -23,7 +23,10 @@ class ClientProjectContactService
         if ($clientId === null) {
             $clientId = $this->resolveOrCreateClientFromProjectContact($data);
         } elseif ($syncDirectory) {
-            $this->syncDirectoryFromProjectContact($clientId, $data);
+            $client = $this->syncDirectoryFromProjectContact($clientId, $data);
+            if ($client !== null) {
+                $this->syncOpenProjectsFromClient($client);
+            }
         }
 
         $data['client_id'] = $clientId;
@@ -52,9 +55,13 @@ class ClientProjectContactService
             : null;
 
         if ($clientId === null) {
-            $clientId = $this->resolveOrCreateClientFromProjectContact($this->mergeProjectContact($project, $data));
+            $merged = $this->mergeProjectContact($project, $data);
+            $clientId = $this->resolveOrCreateClientFromProjectContact($merged);
         } elseif ($syncDirectory) {
-            $this->syncDirectoryFromProjectContact($clientId, $this->mergeProjectContact($project, $data));
+            $client = $this->syncDirectoryFromProjectContact($clientId, $this->mergeProjectContact($project, $data));
+            if ($client !== null) {
+                $this->syncOpenProjectsFromClient($client, (int) $project->id);
+            }
         }
 
         $data['client_id'] = $clientId;
@@ -63,17 +70,7 @@ class ClientProjectContactService
     /** Ensure quotation shortcuts and legacy rows gain a directory link. */
     public function ensureProjectLinkedToDirectory(ClientProject $project): void
     {
-        if ($this->projectHasValidClientLink($project)) {
-            return;
-        }
-
-        $clientId = $this->resolveOrCreateClientFromProjectContact(
-            $this->contactDataFromProjectRow($project)
-        );
-
-        if ($clientId) {
-            $project->forceFill(['client_id' => $clientId])->saveQuietly();
-        }
+        $this->linkProjectToClientDirectory($project);
     }
 
     /**
@@ -102,6 +99,9 @@ class ClientProjectContactService
         if ($existing) {
             if (! $dryRun) {
                 $project->forceFill(['client_id' => $existing->id])->saveQuietly();
+                if (! in_array($project->status, ClientProject::statusesHiddenFromOngoingList(), true)) {
+                    $this->backfillBlankOpenProjectFieldsFromClient($project, $existing);
+                }
             }
 
             return 'linked_existing';
@@ -117,6 +117,56 @@ class ClientProjectContactService
         }
 
         return $clientId ? 'created' : 'skipped_no_name';
+    }
+
+    /**
+     * Propagate directory contact/billing fields onto all open projects linked
+     * to the client, leaving completed and closed projects untouched and
+     * preserving existing project-specific service addresses.
+     */
+    public function syncOpenProjectsFromClient(Client $client, ?int $excludeProjectId = null): int
+    {
+        $projects = ClientProject::query()
+            ->where('client_id', $client->id)
+            ->whereNotIn('status', ClientProject::statusesHiddenFromOngoingList())
+            ->when($excludeProjectId !== null && $excludeProjectId > 0, fn ($q) => $q->whereKeyNot($excludeProjectId))
+            ->get();
+
+        $updated = 0;
+
+        foreach ($projects as $project) {
+            if ($project->isCompleted() || $project->isClosed()) {
+                continue;
+            }
+
+            $primaryEmail = filled($client->email) ? trim((string) $client->email) : null;
+            $secondaryEmail = filled($client->email_secondary) ? trim((string) $client->email_secondary) : null;
+            if ($primaryEmail !== null && $secondaryEmail !== null && strcasecmp($primaryEmail, $secondaryEmail) === 0) {
+                $secondaryEmail = null;
+            }
+
+            $updates = [
+                'client_contact_name' => filled($client->contact_name) ? trim((string) $client->contact_name) : null,
+                'client_email' => $primaryEmail,
+                'client_email_secondary' => $secondaryEmail,
+                'client_billing_email' => filled($client->billing_email) ? trim((string) $client->billing_email) : null,
+                'client_phone' => filled($client->phone) ? $client->phone : null,
+            ];
+
+            if (trim((string) $client->name) !== '') {
+                $updates['client_name'] = $client->name;
+            }
+
+            $updates = array_merge($updates, $this->backfillAddressUpdatesFromClient($project->getAttributes(), $client));
+
+            $project->fill($updates);
+            if ($project->isDirty()) {
+                $project->saveQuietly();
+                $updated++;
+            }
+        }
+
+        return $updated;
     }
 
     public function projectHasValidClientLink(ClientProject $project): bool
@@ -173,7 +223,7 @@ class ClientProjectContactService
     /**
      * @param  array<string, mixed>  $data
      */
-    protected function resolveOrCreateClientFromProjectContact(array $data): ?int
+    protected function resolveOrCreateClientFromProjectContact(array &$data): ?int
     {
         $name = trim((string) ($data['client_name'] ?? ''));
         if ($name === '') {
@@ -187,10 +237,121 @@ class ClientProjectContactService
         );
 
         if ($existing) {
+            $this->hydrateBlankContactDataFromClient($data, $existing);
+
             return $existing->id;
         }
 
         return $this->createClientFromProjectContact($data);
+    }
+
+    /**
+     * Fill only blank contact/billing fields on a new project payload from a
+     * matched directory client, preserving any values already provided.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    protected function hydrateBlankContactDataFromClient(array &$data, Client $client): void
+    {
+        foreach ($this->missingContactFieldsFromClient($data, $client) as $key => $value) {
+            $data[$key] = $value;
+        }
+    }
+
+    /**
+     * Backfill only blank contact/billing fields on an existing open project
+     * after linking it to a directory client.
+     */
+    protected function backfillBlankOpenProjectFieldsFromClient(ClientProject $project, Client $client): bool
+    {
+        if ($project->isCompleted() || $project->isClosed()) {
+            return false;
+        }
+
+        $updates = $this->missingContactFieldsFromClient($project->getAttributes(), $client);
+        if ($updates === []) {
+            return false;
+        }
+
+        $project->forceFill($updates)->saveQuietly();
+
+        return true;
+    }
+
+    /**
+     * @param  array<string, mixed>  $current
+     * @return array<string, mixed>
+     */
+    protected function missingContactFieldsFromClient(array $current, Client $client): array
+    {
+        $isBlank = static fn (mixed $v): bool => trim((string) ($v ?? '')) === '';
+        $updates = [];
+
+        if ($isBlank($current['client_name'] ?? null) && ! $isBlank($client->name)) {
+            $updates['client_name'] = $client->name;
+        }
+        if ($isBlank($current['client_contact_name'] ?? null) && ! $isBlank($client->contact_name)) {
+            $updates['client_contact_name'] = trim((string) $client->contact_name);
+        }
+        if ($isBlank($current['client_email'] ?? null) && ! $isBlank($client->email)) {
+            $updates['client_email'] = trim((string) $client->email);
+        }
+
+        $effectivePrimary = trim((string) ($updates['client_email'] ?? ($current['client_email'] ?? '')));
+        if ($isBlank($current['client_email_secondary'] ?? null) && ! $isBlank($client->email_secondary)) {
+            $secondary = trim((string) $client->email_secondary);
+            if ($effectivePrimary === '' || strcasecmp($effectivePrimary, $secondary) !== 0) {
+                $updates['client_email_secondary'] = $secondary;
+            }
+        }
+
+        if ($isBlank($current['client_billing_email'] ?? null) && ! $isBlank($client->billing_email)) {
+            $updates['client_billing_email'] = trim((string) $client->billing_email);
+        }
+        if ($isBlank($current['client_phone'] ?? null) && ! $isBlank($client->phone)) {
+            $updates['client_phone'] = $client->phone;
+        }
+
+        return array_merge($updates, $this->backfillAddressUpdatesFromClient($current, $client));
+    }
+
+    /**
+     * Copy the directory address (or missing coordinates for a matching address)
+     * without ever overwriting an existing project-specific service address.
+     *
+     * @param  array<string, mixed>  $current
+     * @return array<string, mixed>
+     */
+    protected function backfillAddressUpdatesFromClient(array $current, Client $client): array
+    {
+        $rawAddress = trim((string) ($current['client_address'] ?? ''));
+        $clientAddress = trim((string) ($client->address ?? ''));
+
+        if ($rawAddress === '' && $clientAddress !== '') {
+            return [
+                'client_address' => $client->address,
+                'client_address_place_id' => $client->address_place_id,
+                'client_address_latitude' => $client->address_latitude,
+                'client_address_longitude' => $client->address_longitude,
+            ];
+        }
+
+        if (
+            $rawAddress !== ''
+            && $clientAddress !== ''
+            && strcasecmp($rawAddress, $clientAddress) === 0
+            && (! filled($current['client_address_latitude'] ?? null) || ! filled($current['client_address_longitude'] ?? null))
+            && $client->address_latitude !== null
+            && $client->address_longitude !== null
+        ) {
+            return [
+                'client_address_place_id' => ($current['client_address_place_id'] ?? null) ?: $client->address_place_id,
+                'client_address_latitude' => $client->address_latitude,
+                'client_address_longitude' => $client->address_longitude,
+            ];
+        }
+
+        return [];
     }
 
     protected function normalizeEmail(?string $email): string
@@ -250,16 +411,16 @@ class ClientProjectContactService
     /**
      * @param  array<string, mixed>  $data
      */
-    protected function syncDirectoryFromProjectContact(int $clientId, array $data): void
+    protected function syncDirectoryFromProjectContact(int $clientId, array $data): ?Client
     {
         $client = Client::query()->find($clientId);
         if (! $client) {
-            return;
+            return null;
         }
 
         $name = trim((string) ($data['client_name'] ?? ''));
         if ($name === '') {
-            return;
+            return null;
         }
 
         $address = filled($data['client_address'] ?? null) ? $data['client_address'] : null;
@@ -289,6 +450,8 @@ class ClientProjectContactService
             'address_latitude' => $lat,
             'address_longitude' => $lng,
         ]);
+
+        return $client->fresh();
     }
 
     /**

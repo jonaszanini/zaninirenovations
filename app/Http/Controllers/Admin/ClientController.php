@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Client;
 use App\Models\ClientTag;
+use App\Services\ClientProjectContactService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -108,7 +109,7 @@ class ClientController extends Controller
         return view('admin.clients.edit', compact('client', 'tags'));
     }
 
-    public function update(Request $request, Client $client)
+    public function update(Request $request, Client $client, ClientProjectContactService $contactService)
     {
         $this->normalisePhone($request);
         $this->normaliseAddressGeo($request);
@@ -137,6 +138,7 @@ class ClientController extends Controller
 
         $client->update($data);
         $client->tags()->sync($tagIds);
+        $contactService->syncOpenProjectsFromClient($client->fresh() ?? $client);
 
         return redirect()
             ->route('admin.clients.edit', $client)

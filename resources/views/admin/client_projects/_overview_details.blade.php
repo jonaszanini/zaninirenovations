@@ -101,7 +101,7 @@
     @endif
 
     @if (filled(trim((string) $project->client_contact_name)))
-      <dt>Contact</dt><dd>{{ $project->client_contact_name }}</dd>
+      <dt>Contact person</dt><dd>{{ $project->client_contact_name }}</dd>
     @endif
 
     @if (filled(trim((string) $project->client_email)))
@@ -117,7 +117,7 @@
     @endif
 
     @if (filled($billingEmail))
-      <dt>Billing email</dt><dd>{{ $billingEmail }}</dd>
+      <dt>Billing email</dt><dd><a href="mailto:{{ $billingEmail }}" class="admin-client-link">{{ $billingEmail }}</a></dd>
     @endif
 
     <dt>Phone</dt><dd>{{ $formattedPhone ?: 'Not set' }}</dd>
