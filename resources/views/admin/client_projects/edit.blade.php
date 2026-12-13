@@ -87,7 +87,7 @@
                 </div>
 
                 <div class="admin-form-group cp-edit-col-short">
-                  <span class="admin-label-with-tip cp-label-with-hint">
+                  <span class="admin-label-with-tip">
                     <label for="cp-conversation-on">Conversation on</label>
                     @include('admin.client_projects._cp_field_hint', [
                       'tipText' => 'If the thread moved (e.g. they emailed first but you now chat on SMS or WhatsApp), pick where you usually follow up.',
@@ -124,7 +124,7 @@
               </div>
 
               <div class="cp-edit-grid-client">
-                <div class="admin-form-group cp-edit-span-5">
+                <div class="admin-form-group cp-edit-span-4">
                   <label for="cp-client-name">Client name <span class="cp-required">*</span></label>
                   <input type="text"
                          id="cp-client-name"
@@ -153,7 +153,7 @@
                   @error('client_contact_name') <p class="admin-form-error">{{ $message }}</p> @enderror
                 </div>
 
-                <div class="admin-form-group cp-edit-span-3">
+                <div class="admin-form-group cp-edit-span-4">
                   <label for="cp-client-phone">Phone number</label>
                   <input type="text"
                          id="cp-client-phone"

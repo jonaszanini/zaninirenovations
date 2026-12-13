@@ -2004,9 +2004,10 @@ summary > .admin-heading-copy {
   margin: 0;
   white-space: nowrap;
 }
-.admin-form-grid-2 > .admin-form-group > .admin-label-with-tip,
 .br-qty-grid > .admin-form-group:not(.br-lw) > .admin-label-with-tip,
-.br-framing-fields .admin-form-group > .admin-label-with-tip {
+.br-qty-grid > .admin-form-group:not(.br-lw) > label:not(.admin-checkbox):not(.cp-checkbox-row):not(.cp-visit-toggle),
+.br-framing-fields .admin-form-group > .admin-label-with-tip,
+.br-framing-fields .admin-form-group > label:not(.admin-checkbox):not(.cp-checkbox-row):not(.cp-visit-toggle) {
   display: block;
   min-height: 2.6em;
 }
@@ -2039,6 +2040,88 @@ legend > .admin-info-tip-wrap,
 .admin-checkbox .admin-info-tip,
 .admin-label-with-tip > .admin-info-tip-wrap .admin-info-tip {
   margin: -10px -6px;
+}
+
+/* Equalize single-line and multi-line height between plain <label> and tipped
+   .admin-label-with-tip so sibling controls on the same row align horizontally. */
+.admin-form-group:where(:not(.cp-schedule-dates *)) > :where(
+  label:not(.admin-checkbox):not(.cp-checkbox-row):not(.cp-visit-toggle):not(.q-ac-hst-toggle),
+  .admin-form-group-label,
+  .admin-label-with-tip:not(.admin-checkbox-row):not(.cp-checkbox-row):not(:has(> label.admin-checkbox)):not(:has(> label.cp-visit-toggle)):not(:has(> label.q-ac-hst-toggle))
+) {
+  font-size: 0.8rem;
+  line-height: 1.375rem;
+  min-height: 1.375rem;
+}
+
+.admin-form-group:where(:not(.cp-schedule-dates *)) > .admin-label-with-tip:where(:not(.admin-checkbox-row):not(.cp-checkbox-row):not(:has(> label.admin-checkbox)):not(:has(> label.cp-visit-toggle)):not(:has(> label.q-ac-hst-toggle))) :is(.admin-info-tip-wrap, .admin-label-with-tip__end > .admin-info-tip-wrap) {
+  height: 1.15em;
+  vertical-align: -0.22em;
+}
+
+.admin-form-group:where(:not(.cp-schedule-dates *)) > .admin-label-with-tip:where(:not(.admin-checkbox-row):not(.cp-checkbox-row):not(:has(> label.admin-checkbox)):not(:has(> label.cp-visit-toggle)):not(:has(> label.q-ac-hst-toggle))) :is(.admin-info-tip-wrap, .admin-label-with-tip__end > .admin-info-tip-wrap) > .admin-info-tip {
+  margin-top: -13px;
+  margin-bottom: -13px;
+}
+
+/* Pair label + control inside multi-column form grids so uneven label wrapping
+   still lines up all controls horizontally on the row, while preserving top
+   alignment when a multi-column cell has a textarea or visible below-input help/error. */
+body.admin-body :is(
+  .admin-form-grid-2:not(.cp-schedule-dates),
+  .admin-form-grid-3,
+  .admin-form-grid-4:not(.br-framing-fields),
+  .cp-edit-grid-project,
+  .cp-edit-grid-client,
+  .cp-edit-grid-invoice-billing,
+  .cp-edit-grid-schedule,
+  .cl-edit-form-grid,
+  .cp-quotation-form-grid,
+  .mat-form-grid-names,
+  .mat-form-grid-details,
+  .mw-hw-grid
+):not(:has(> .admin-form-group:not(.admin-form-group--full):not(.cl-edit-form-full):not(.cp-edit-span-12) > :is(textarea, .admin-form-error, .admin-form-help:not([hidden])))) {
+  align-items: stretch;
+}
+
+body.admin-body :is(
+  .admin-form-grid-2:not(.cp-schedule-dates),
+  .admin-form-grid-3,
+  .admin-form-grid-4:not(.br-framing-fields),
+  .cp-edit-grid-project,
+  .cp-edit-grid-client,
+  .cp-edit-grid-invoice-billing,
+  .cp-edit-grid-schedule,
+  .cl-edit-form-grid,
+  .cp-quotation-form-grid,
+  .mat-form-grid-names,
+  .mat-form-grid-details,
+  .mw-hw-grid
+):not(:has(> .admin-form-group:not(.admin-form-group--full):not(.cl-edit-form-full):not(.cp-edit-span-12) > :is(textarea, .admin-form-error, .admin-form-help:not([hidden])))) > .admin-form-group:not(:has(> label.admin-checkbox)):not(:has(> .admin-checkbox-row)):not(:has(> label.cp-visit-toggle)):not(:has(> .cp-checkbox-row)) {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+body.admin-body :is(
+  .admin-form-grid-2:not(.cp-schedule-dates),
+  .admin-form-grid-3,
+  .admin-form-grid-4:not(.br-framing-fields),
+  .cp-edit-grid-project,
+  .cp-edit-grid-client,
+  .cp-edit-grid-invoice-billing,
+  .cp-edit-grid-schedule,
+  .cl-edit-form-grid,
+  .cp-quotation-form-grid,
+  .mat-form-grid-names,
+  .mat-form-grid-details,
+  .mw-hw-grid
+):not(:has(> .admin-form-group:not(.admin-form-group--full):not(.cl-edit-form-full):not(.cp-edit-span-12) > :is(textarea, .admin-form-error, .admin-form-help:not([hidden])))) > .admin-form-group:not(:has(> label.admin-checkbox)):not(:has(> .admin-checkbox-row)):not(:has(> label.cp-visit-toggle)):not(:has(> .cp-checkbox-row)) > :where(
+  label:not(.admin-checkbox):not(.cp-checkbox-row):not(.cp-visit-toggle):not(.q-ac-hst-toggle),
+  .admin-form-group-label,
+  .admin-label-with-tip:not(.admin-checkbox-row):not(.cp-checkbox-row):not(:has(> label.admin-checkbox)):not(:has(> label.cp-visit-toggle)):not(:has(> label.q-ac-hst-toggle))
+):first-child {
+  margin-top: auto;
 }
 
 /* Standalone checkbox (photo overlays, JS-generated tiles) — no label wrapper */
