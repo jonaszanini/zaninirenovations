@@ -511,6 +511,98 @@ function fixtureHtml() {
         <input class="admin-input" type="date" id="sched-end" value="">
       </div>
     </div>
+    <div class="cp-edit-page" id="project-row-align-page">
+      <div class="cp-edit-grid-project" id="project-row-align-fixture">
+        <div class="admin-form-group cp-edit-col-name">
+          <label for="align-prj-name">Project name <span class="cp-required">*</span></label>
+          <input class="admin-input" type="text" id="align-prj-name" value="CCC491 temporary winter entrance cover">
+        </div>
+        <div class="admin-form-group cp-edit-col-short">
+          <span class="admin-label-with-tip">
+            <label for="align-prj-status">Status</label>
+            <span class="admin-info-tip-wrap">
+              <button type="button" class="admin-info-tip" aria-label="About Project status" aria-expanded="false" aria-controls="t-align-status">i</button>
+              <span id="t-align-status" class="admin-info-tip__bubble" role="tooltip">Pending Customer means waiting on the client.</span>
+            </span>
+          </span>
+          <select class="admin-input" id="align-prj-status"><option>In Progress</option></select>
+        </div>
+        <div class="admin-form-group cp-edit-col-short">
+          <label for="align-prj-via">Contact via <span class="cp-required">*</span></label>
+          <select class="admin-input" id="align-prj-via"><option>Email</option></select>
+        </div>
+        <div class="admin-form-group cp-edit-col-short">
+          <span class="admin-label-with-tip">
+            <label for="align-prj-conv">Conversation on</label>
+            <span class="admin-info-tip-wrap">
+              <button type="button" class="admin-info-tip" aria-label="About Conversation on" aria-expanded="false" aria-controls="t-align-conv">i</button>
+              <span id="t-align-conv" class="admin-info-tip__bubble" role="tooltip">Where you usually follow up.</span>
+            </span>
+          </span>
+          <select class="admin-input" id="align-prj-conv"><option>Not set</option></select>
+        </div>
+      </div>
+      <div class="cp-edit-grid-client" id="client-grid-align-fixture">
+        <div class="admin-form-group cp-edit-span-4">
+          <label for="align-cl-name">Client name <span class="cp-required">*</span></label>
+          <input class="admin-input" type="text" id="align-cl-name" value="CCC491">
+        </div>
+        <div class="admin-form-group cp-edit-span-4">
+          <span class="admin-label-with-tip">
+            <label for="align-cl-contact">Contact person</label>
+            <span class="admin-info-tip-wrap">
+              <button type="button" class="admin-info-tip" aria-label="About Contact person" aria-expanded="false" aria-controls="t-align-contact">i</button>
+              <span id="t-align-contact" class="admin-info-tip__bubble" role="tooltip">On-site or day-to-day contact person.</span>
+            </span>
+          </span>
+          <input class="admin-input" type="text" id="align-cl-contact" value="">
+        </div>
+        <div class="admin-form-group cp-edit-span-4">
+          <label for="align-cl-phone">Phone number</label>
+          <input class="admin-input" type="text" id="align-cl-phone" value="">
+        </div>
+        <div class="admin-form-group cp-edit-span-4">
+          <label for="align-cl-email">Email</label>
+          <input class="admin-input" type="email" id="align-cl-email" value="ccc491@condogroup.ca">
+        </div>
+        <div class="admin-form-group cp-edit-span-4">
+          <span class="admin-label-with-tip">
+            <label for="align-cl-sec">Secondary email</label>
+            <span class="admin-info-tip-wrap">
+              <button type="button" class="admin-info-tip" aria-label="About Secondary email" aria-expanded="false" aria-controls="t-align-sec">i</button>
+              <span id="t-align-sec" class="admin-info-tip__bubble" role="tooltip">CC'd on every client email.</span>
+            </span>
+          </span>
+          <input class="admin-input" type="email" id="align-cl-sec" value="">
+        </div>
+        <div class="admin-form-group cp-edit-span-4">
+          <span class="admin-label-with-tip">
+            <label for="align-cl-bill">Billing email</label>
+            <span class="admin-info-tip-wrap">
+              <button type="button" class="admin-info-tip" aria-label="About Billing email" aria-expanded="false" aria-controls="t-align-bill">i</button>
+              <span id="t-align-bill" class="admin-info-tip__bubble" role="tooltip">Invoices and receipts go here.</span>
+            </span>
+          </span>
+          <input class="admin-input" type="email" id="align-cl-bill" value="">
+        </div>
+      </div>
+    </div>
+    <div class="admin-form-grid-2" id="client-create-grid-align-fixture">
+      <div class="admin-form-group">
+        <label for="align-new-cl-name">Name <span class="cp-required">*</span></label>
+        <input class="admin-input" type="text" id="align-new-cl-name" value="">
+      </div>
+      <div class="admin-form-group">
+        <span class="admin-label-with-tip">
+          <label for="align-new-cl-contact">Contact person</label>
+          <span class="admin-info-tip-wrap">
+            <button type="button" class="admin-info-tip" aria-label="About Contact person" aria-expanded="false" aria-controls="t-align-new-contact">i</button>
+            <span id="t-align-new-contact" class="admin-info-tip__bubble" role="tooltip">On-site or day-to-day contact person.</span>
+          </span>
+        </span>
+        <input class="admin-input" type="text" id="align-new-cl-contact" value="">
+      </div>
+    </div>
     <span class="admin-label-with-tip" id="improve-row">
       <span class="admin-form-group-label">Improve description</span>
       <span class="admin-info-tip-wrap">
@@ -1952,6 +2044,72 @@ async function puppeteerClick() {
       scheduleDatesAlign.inputTopDelta <= 0.5,
       `D2: schedule date input tops align at 1280 (delta ${scheduleDatesAlign.inputTopDelta}px)`
     );
+
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((mode) => {
+        document.documentElement.classList.toggle('admin-dark', mode === 'dark');
+      }, theme);
+
+      for (const width of [1024, 1280, 1440]) {
+        await page.setViewport({ width, height: 900 });
+        const formAlign = await page.evaluate(() => {
+          function topDelta(ids) {
+            const tops = ids.map((id) => document.getElementById(id).getBoundingClientRect().top);
+            return Math.max(...tops) - Math.min(...tops);
+          }
+          const grid2 = document.getElementById('client-create-grid-align-fixture');
+          const grid2NormalDelta = topDelta(['align-new-cl-name', 'align-new-cl-contact']);
+          grid2.style.width = '280px';
+          const contactTipRowH = grid2.querySelector('.admin-label-with-tip').getBoundingClientRect().height;
+          const nameLabelH = grid2.querySelector('label[for="align-new-cl-name"]').getBoundingClientRect().height;
+          const grid2WrappedDelta = topDelta(['align-new-cl-name', 'align-new-cl-contact']);
+          grid2.style.width = '';
+          return {
+            projectAllDelta: topDelta(['align-prj-name', 'align-prj-status', 'align-prj-via', 'align-prj-conv']),
+            projectSelectsDelta: topDelta(['align-prj-status', 'align-prj-via', 'align-prj-conv']),
+            clientRow1Delta: topDelta(['align-cl-name', 'align-cl-contact', 'align-cl-phone']),
+            clientRow2Delta: topDelta(['align-cl-email', 'align-cl-sec', 'align-cl-bill']),
+            grid2NormalDelta,
+            grid2WrappedDelta,
+            contactTipRowH,
+            nameLabelH,
+          };
+        });
+        if (width === 1440) {
+          assert.ok(
+            formAlign.projectAllDelta <= 0.5,
+            `${theme} ${width}px: Project row controls align (delta ${formAlign.projectAllDelta}px)`
+          );
+        } else {
+          assert.ok(
+            formAlign.projectSelectsDelta <= 0.5,
+            `${theme} ${width}px: Project selects row aligns (delta ${formAlign.projectSelectsDelta}px)`
+          );
+        }
+        assert.ok(
+          formAlign.clientRow1Delta <= 0.5,
+          `${theme} ${width}px: Client grid row 1 controls align (delta ${formAlign.clientRow1Delta}px)`
+        );
+        assert.ok(
+          formAlign.clientRow2Delta <= 0.5,
+          `${theme} ${width}px: Client grid row 2 controls align (delta ${formAlign.clientRow2Delta}px)`
+        );
+        assert.ok(
+          formAlign.grid2NormalDelta <= 0.5,
+          `${theme} ${width}px: 2-col form grid controls align (delta ${formAlign.grid2NormalDelta}px)`
+        );
+        assert.ok(
+          formAlign.contactTipRowH > formAlign.nameLabelH + 4,
+          `${theme} ${width}px: narrow wrap test must actually wrap Contact person onto 2 lines (${formAlign.contactTipRowH}px vs ${formAlign.nameLabelH}px)`
+        );
+        assert.ok(
+          formAlign.grid2WrappedDelta <= 0.5,
+          `${theme} ${width}px: 2-col form grid controls still align when one label wraps (delta ${formAlign.grid2WrappedDelta}px)`
+        );
+      }
+    }
+    await page.evaluate(() => document.documentElement.classList.remove('admin-dark'));
+    await page.setViewport({ width: 1280, height: 800 });
 
     async function brokenInNarrowColumns(width) {
       return page.evaluate((colWidth) => {

@@ -11242,13 +11242,19 @@ body.cp-modal-open {
   font-size: 1rem;
 }
 
+.cp-edit-page {
+  --admin-control-height: 40px;
+}
+
 .cp-edit-page .admin-form-group {
   margin-bottom: 0;
   min-width: 0;
 }
 
-.cp-edit-page .admin-form-group > label,
-.cp-edit-page .admin-label-with-tip {
+.cp-edit-page .admin-form-group > label:not(.admin-checkbox):not(.cp-checkbox-row):not(.cp-visit-toggle),
+.cp-edit-page .admin-form-group > .admin-label-with-tip:not(.admin-checkbox-row):not(.cp-checkbox-row):not(:has(> label.admin-checkbox)):not(:has(> label.cp-visit-toggle)) {
+  font-size: 0.75rem;
+  letter-spacing: 0.03em;
   margin-bottom: 4px;
 }
 
@@ -11282,7 +11288,13 @@ body.cp-modal-open {
 .cp-edit-grid-project,
 .cp-edit-grid-client,
 .cp-edit-grid-invoice-billing,
-.cp-edit-grid-schedule,
+.cp-edit-grid-schedule {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px 14px;
+  align-items: stretch;
+}
+
 .cp-edit-grid-billing-notes {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -11581,6 +11593,10 @@ body.cp-modal-open {
 }
 
 @media (max-width: 640px) {
+  .cp-edit-page {
+    --admin-control-height: 44px;
+  }
+
   .cp-edit-page .cp-edit-project-form-card,
   .cp-edit-page .cp-edit-project-photos-card {
     padding: 14px;
