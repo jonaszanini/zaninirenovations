@@ -25,6 +25,11 @@ class AdminDashboardService
 
     private const CACHE_KEY = 'admin_dashboard_payload_v4';
 
+    public static function forgetCache(): void
+    {
+        Cache::forget(self::CACHE_KEY);
+    }
+
     public function build(bool $refresh = false): array
     {
         if ($refresh) {
@@ -35,9 +40,10 @@ class AdminDashboardService
             return $this->computePayload();
         });
 
-        // Keep the matching queue live so a newly pasted/API notice shows
-        // under Do today without waiting for the dashboard cache TTL.
+        // Keep the matching queue and overdue invoice reminder state live without
+        // waiting for the dashboard cache TTL.
         $payload['pending_etransfers'] = EtransferNotice::query()->pending()->count();
+        $payload['overdue_invoices'] = $this->buildOverdueInvoiceRows();
 
         return $payload;
     }
@@ -739,6 +745,11 @@ class AdminDashboardService
                     'total' => round((float) $inv->total, 2),
                     'project_id' => $p?->id,
                     'project_name' => $p?->name,
+                    'reminders_paused' => $inv->dailyRemindersPaused(),
+                    'toggle_reminders_url' => $p ? route('admin.client-projects.invoices.reminders.toggle', [
+                        'client_project' => $p->id,
+                        'invoice' => $inv->id,
+                    ]) : null,
                     'reminder_url' => $p ? route('admin.client-projects.invoices.reminder', [
                         'client_project' => $p->id,
                         'invoice' => $inv->id,

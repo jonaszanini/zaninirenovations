@@ -132,14 +132,37 @@
                     @endif
                   </div>
                 </div>
-                @if (!empty($row['reminder_url']))
-                  <form method="post" action="{{ $row['reminder_url'] }}" class="dash-overdue-item__action" onsubmit="return confirm('Send payment reminder for {{ $row['invoice_number'] }}?');">
-                    @csrf
-                    <button type="submit" class="dash-remind">
-                      <i class="fa fa-paper-plane" aria-hidden="true"></i>
-                      <span>Remind</span>
-                    </button>
-                  </form>
+                @if (!empty($row['toggle_reminders_url']) || !empty($row['reminder_url']))
+                  @php
+                    $remindersPaused = !empty($row['reminders_paused']);
+                    $pauseLabel = $remindersPaused ? 'Resume daily reminders' : 'Pause daily reminders';
+                    $pauseConfirm = $remindersPaused
+                      ? "Resume daily payment reminders for invoice {$row['invoice_number']}? The client will be emailed or texted again each day this invoice stays unpaid past the due date."
+                      : "Stop daily payment reminders for invoice {$row['invoice_number']}? You can still send a manual reminder, or resume daily reminders later.";
+                  @endphp
+                  <div class="dash-overdue-item__actions">
+                    @if (!empty($row['toggle_reminders_url']))
+                      <form method="post" action="{{ $row['toggle_reminders_url'] }}" class="dash-overdue-item__action" data-confirm="{{ $pauseConfirm }}">
+                        @csrf
+                        <input type="hidden" name="return_to" value="dashboard">
+                        <button type="submit"
+                                class="dash-remind-pause {{ $remindersPaused ? 'dash-remind-pause--paused' : '' }}"
+                                title="{{ $pauseLabel }}"
+                                aria-label="{{ $pauseLabel }}">
+                          <i class="fa {{ $remindersPaused ? 'fa-play' : 'fa-pause' }}" aria-hidden="true"></i>
+                        </button>
+                      </form>
+                    @endif
+                    @if (!empty($row['reminder_url']))
+                      <form method="post" action="{{ $row['reminder_url'] }}" class="dash-overdue-item__action" onsubmit="return confirm('Send payment reminder for {{ $row['invoice_number'] }}?');">
+                        @csrf
+                        <button type="submit" class="dash-remind">
+                          <i class="fa fa-paper-plane" aria-hidden="true"></i>
+                          <span>Remind</span>
+                        </button>
+                      </form>
+                    @endif
+                  </div>
                 @endif
               </li>
             @endforeach

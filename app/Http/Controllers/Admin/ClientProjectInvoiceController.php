@@ -7,6 +7,7 @@ use App\Mail\ClientProjectInvoiceClient;
 use App\Models\ClientCommunicationLog;
 use App\Models\ClientProject;
 use App\Models\ClientProjectInvoice;
+use App\Services\AdminDashboardService;
 use App\Services\ClientCommunicationLogger;
 use App\Services\ClientProjectInvoiceReminderService;
 use App\Services\ClientProjectStatusService;
@@ -684,23 +685,34 @@ class ClientProjectInvoiceController extends Controller
      * Does not affect one-off reminder emails/SMS from the bell button.
      */
     public function toggleDailyReminders(
+        Request $request,
         ClientProject $client_project,
         ClientProjectInvoice $invoice,
         ClientProjectStatusService $statusService,
     ) {
         $this->authorizeInvoiceForProject($client_project, $invoice);
 
-        if ($redirect = $this->rejectClosedProjectMutation($client_project, 'Daily reminders cannot be changed on a cancelled or rejected project.')) {
-            return $redirect;
+        $returnToDashboard = $request->input('return_to') === 'dashboard';
+
+        if ($client_project->excludesInvoicesFromReceivables()) {
+            $closedMessage = 'Daily reminders cannot be changed on a cancelled or rejected project.';
+
+            return $returnToDashboard
+                ? redirect()->route('admin.dashboard')->with('error', $closedMessage)
+                : $this->rejectClosedProjectMutation($client_project, $closedMessage);
         }
 
         // Paid and refunded invoices are not reminded. Treat pause as a no-op
         // so a sent invoice never errors just because its status moved on.
         if ($invoice->isSettled()) {
-            return redirect()
-                ->route('admin.client-projects.show', $client_project)
-                ->withFragment('invoice')
-                ->with('success', 'Daily reminders are not sent for this invoice.');
+            AdminDashboardService::forgetCache();
+
+            return $returnToDashboard
+                ? redirect()->route('admin.dashboard')->with('success', 'Daily reminders are not sent for this invoice.')
+                : redirect()
+                    ->route('admin.client-projects.show', $client_project)
+                    ->withFragment('invoice')
+                    ->with('success', 'Daily reminders are not sent for this invoice.');
         }
 
         if (! $invoice->hasBeenSentForReminders()) {
@@ -709,27 +721,37 @@ class ClientProjectInvoiceController extends Controller
 
         if ($invoice->dailyRemindersPaused()) {
             $invoice->forceFill(['reminders_paused_at' => null])->save();
+            AdminDashboardService::forgetCache();
             $statusService->recordEvent(
                 $client_project,
                 "Daily payment reminders resumed for invoice {$invoice->invoice_number}."
             );
 
-            return redirect()
-                ->route('admin.client-projects.show', $client_project)
-                ->withFragment('invoice')
-                ->with('success', "Daily payment reminders resumed for invoice {$invoice->invoice_number}.");
+            $resumedMessage = "Daily payment reminders resumed for invoice {$invoice->invoice_number}.";
+
+            return $returnToDashboard
+                ? redirect()->route('admin.dashboard')->with('success', $resumedMessage)
+                : redirect()
+                    ->route('admin.client-projects.show', $client_project)
+                    ->withFragment('invoice')
+                    ->with('success', $resumedMessage);
         }
 
         $invoice->forceFill(['reminders_paused_at' => now()])->save();
+        AdminDashboardService::forgetCache();
         $statusService->recordEvent(
             $client_project,
             "Daily payment reminders paused for invoice {$invoice->invoice_number}."
         );
 
-        return redirect()
-            ->route('admin.client-projects.show', $client_project)
-            ->withFragment('invoice')
-            ->with('success', "Daily payment reminders stopped for invoice {$invoice->invoice_number}. You can still send a one-off reminder, or resume daily reminders later.");
+        $stoppedMessage = "Daily payment reminders stopped for invoice {$invoice->invoice_number}. You can still send a one-off reminder, or resume daily reminders later.";
+
+        return $returnToDashboard
+            ? redirect()->route('admin.dashboard')->with('success', $stoppedMessage)
+            : redirect()
+                ->route('admin.client-projects.show', $client_project)
+                ->withFragment('invoice')
+                ->with('success', $stoppedMessage);
     }
 
     /**
