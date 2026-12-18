@@ -44,6 +44,12 @@ class AdminDashboardLayoutMarkupTest extends TestCase
         $this->assertStringContainsString('dash-compact-row__client', $blade);
         $this->assertStringContainsString('Refresh data', $blade);
         $this->assertStringContainsString('Remind', $blade);
+        $this->assertStringContainsString('dash-overdue-item__actions', $blade);
+        $this->assertStringContainsString('dash-remind-pause', $blade);
+        $this->assertMatchesRegularExpression(
+            '/<button[^>]*dash-remind-pause[^>]*>\s*<i class="fa [^"]+" aria-hidden="true"><\/i>\s*<\/button>/',
+            $blade
+        );
         $this->assertStringContainsString('ClientProject::formatMoney', $blade);
         $this->assertStringNotContainsString('dash-attention-list', $blade);
         $this->assertStringNotContainsString('dash-chase-list', $blade);
@@ -100,6 +106,8 @@ class AdminDashboardLayoutMarkupTest extends TestCase
         );
         $this->assertStringContainsString('.dash-compact-row', $css);
         $this->assertStringContainsString('.dash-compact-row__amt', $css);
+        $this->assertStringContainsString('.dash-overdue-item__actions', $css);
+        $this->assertStringContainsString('.dash-remind-pause', $css);
         $this->assertStringContainsString('margin-left: auto', $css);
         $this->assertStringContainsString('overflow-x: clip', $css);
         $this->assertStringNotContainsString('@import', $css);

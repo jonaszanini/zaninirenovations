@@ -145,7 +145,10 @@ async function measure(page, width) {
     const firstAmt = document.querySelector('.dash-compact-row__amt');
     const firstClient = document.querySelector('.dash-compact-row__client');
     const firstTitle = document.querySelector('.dash-compact-row__title');
-    const remind = document.querySelector('.dash-overdue-item__action button, .dash-overdue-item__action .admin-btn');
+    const pauseBtn = document.querySelector('.dash-overdue-item__actions .dash-remind-pause');
+    const remind = document.querySelector('.dash-overdue-item__actions .dash-remind, .dash-overdue-item__action .dash-remind');
+    const pauseBox = pauseBtn ? pauseBtn.getBoundingClientRect() : null;
+    const remindBox = remind ? remind.getBoundingClientRect() : null;
     const refresh = [...document.querySelectorAll('a')].find((a) => (a.textContent || '').includes('Refresh data'));
     const sidebarStyle = sidebar ? getComputedStyle(sidebar) : null;
     const sidebarBox = sidebar ? sidebar.getBoundingClientRect() : null;
@@ -211,6 +214,11 @@ async function measure(page, width) {
       compactCount: compact.length,
       pillCount: document.querySelectorAll('.dash-row-pill').length,
       hasRemind: !!remind,
+      hasPauseRemind: !!pauseBtn,
+      pauseText: pauseBtn ? (pauseBtn.textContent || '').trim() : null,
+      pauseLeftOfRemind: !!(pauseBox && remindBox && pauseBox.right <= remindBox.left + 1),
+      pauseAlignedWithRemind: !!(pauseBox && remindBox && Math.abs(pauseBox.top - remindBox.top) <= 1 && Math.abs(pauseBox.height - remindBox.height) <= 1),
+      pauseSquare: !!(pauseBox && pauseBox.width >= 38 && pauseBox.width <= 42 && pauseBox.height >= 38 && pauseBox.height <= 42),
       hasRefresh: !!refresh,
       primary,
       titleColor,
@@ -362,6 +370,11 @@ async function capture(page, port, width, height, dark, label, fullPage) {
     assert.ok(row.iconCount >= 12, `${key} missing title icons (${row.iconCount})`);
     assert.ok(row.compactCount >= 2, `${key} missing compact rows (${row.compactCount})`);
     assert.ok(row.hasRemind, `${key} lost Remind`);
+    assert.ok(row.hasPauseRemind, `${key} missing icon-only pause reminder button`);
+    assert.strictEqual(row.pauseText, '', `${key} pause reminder button must contain only an icon (found "${row.pauseText}")`);
+    assert.ok(row.pauseSquare, `${key} pause reminder button must be 40x40 square`);
+    assert.ok(row.pauseLeftOfRemind, `${key} pause reminder button must sit to the left of Remind`);
+    assert.ok(row.pauseAlignedWithRemind, `${key} pause reminder button must align vertically with Remind`);
     assert.ok(row.hasRefresh, `${key} lost Refresh data`);
     assert.ok(!row.overflow, `${key} horizontal overflow scrollWidth=${row.scrollWidth} clientWidth=${row.clientWidth}`);
     assert.ok(!row.pageOverflow, `${key} dash-page overflow`);

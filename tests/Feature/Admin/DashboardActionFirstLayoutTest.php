@@ -23,7 +23,7 @@ class DashboardActionFirstLayoutTest extends IntegrationTestCase
             'total_amount' => 8000,
             'end_date' => now()->subDays(3)->toDateString(),
         ]);
-        ClientProjectInvoice::factory()->sent()->create([
+        $overdueInvoice = ClientProjectInvoice::factory()->sent()->create([
             'client_project_id' => $overdueProject->id,
             'invoice_number' => 'INV-OVERDUE-001',
             'due_on' => now()->subDays(5)->toDateString(),
@@ -116,8 +116,73 @@ class DashboardActionFirstLayoutTest extends IntegrationTestCase
             $this->assertStringNotContainsString('—', $rowHtml);
             $this->assertStringNotContainsString(' – ', $rowHtml);
         }
+        $this->assertStringContainsString('dash-overdue-item__actions', $html);
+        $this->assertStringContainsString('dash-remind-pause', $html);
+        $this->assertStringContainsString('aria-label="Pause daily reminders"', $html);
+        $this->assertStringContainsString('fa-pause', $html);
+        $this->assertStringContainsString(
+            route('admin.client-projects.invoices.reminders.toggle', [$overdueProject, $overdueInvoice]),
+            $html
+        );
+        $this->assertSame(1, preg_match('/<button[^>]*class="[^"]*dash-remind-pause[^"]*"[^>]*>([\s\S]*?)<\/button>/', $html, $pauseBtnMatch));
+        $this->assertSame('', trim(strip_tags($pauseBtnMatch[1])));
+        $this->assertLessThan(
+            strpos($html, 'class="dash-remind"'),
+            strpos($html, 'dash-remind-pause')
+        );
         $this->assertStringContainsString('Refresh data', $html);
         $this->assertMatchesRegularExpression('/href="[^"]*refresh=1[^"]*"/', $html);
+    }
+
+    public function test_dashboard_overdue_invoice_can_pause_and_resume_daily_reminders(): void
+    {
+        $this->actingAsAdmin();
+
+        $project = ClientProject::factory()->create([
+            'name' => 'Dashboard Pause Project',
+            'status' => ClientProject::STATUS_IN_PROGRESS,
+        ]);
+        $invoice = ClientProjectInvoice::factory()->sent()->create([
+            'client_project_id' => $project->id,
+            'invoice_number' => 'INV-DASH-PAUSE-1',
+            'due_on' => now()->subDays(4)->toDateString(),
+            'subtotal' => 1000.00,
+            'hst' => 130.00,
+            'total' => 1130.00,
+        ]);
+
+        // Warm the dashboard cache first to confirm toggling invalidates/bypasses stale state.
+        $this->get(route('admin.dashboard', ['refresh' => 1]))->assertOk();
+
+        $this->from(route('admin.dashboard'))
+            ->post(route('admin.client-projects.invoices.reminders.toggle', [$project, $invoice]), [
+                'return_to' => 'dashboard',
+            ])
+            ->assertRedirect(route('admin.dashboard'))
+            ->assertSessionHas('success')
+            ->assertSessionMissing('error');
+
+        $this->assertTrue($invoice->fresh()->dailyRemindersPaused());
+
+        $pausedHtml = $this->get(route('admin.dashboard'))->assertOk()->getContent();
+        $this->assertStringContainsString('dash-remind-pause--paused', $pausedHtml);
+        $this->assertStringContainsString('fa-play', $pausedHtml);
+        $this->assertStringContainsString('aria-label="Resume daily reminders"', $pausedHtml);
+
+        $this->from(route('admin.dashboard'))
+            ->post(route('admin.client-projects.invoices.reminders.toggle', [$project, $invoice]), [
+                'return_to' => 'dashboard',
+            ])
+            ->assertRedirect(route('admin.dashboard'))
+            ->assertSessionHas('success')
+            ->assertSessionMissing('error');
+
+        $this->assertFalse($invoice->fresh()->dailyRemindersPaused());
+
+        $resumedHtml = $this->get(route('admin.dashboard'))->assertOk()->getContent();
+        $this->assertStringContainsString('fa-pause', $resumedHtml);
+        $this->assertStringContainsString('aria-label="Pause daily reminders"', $resumedHtml);
+        $this->assertStringNotContainsString('dash-remind-pause--paused', $resumedHtml);
     }
 
     public function test_dashboard_payload_includes_overdue_total_and_chase_rows(): void
